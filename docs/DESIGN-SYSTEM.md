@@ -23,7 +23,10 @@ the prototype does not cover yet (full states, errors, settings).
 ## 2. Typography
 
 The prototype uses system stacks so it stays a single portable file. **The shipped app bundles its fonts**
-(no Google Fonts call: privacy, offline, identical rendering on every OS):
+(no Google Fonts call: privacy, offline, identical rendering on every OS). They come from the
+`@fontsource-variable/inter`, `@fontsource-variable/source-serif-4` and `@fontsource/jetbrains-mono` packages
+(SIL OFL 1.1, checksums in the lockfile); `src/fonts.css` declares only the latin subset and the axes the
+tokens use (about 121 KB of woff2):
 
 | Role | Bundled font | License | Prototype fallback |
 |---|---|---|---|
@@ -96,15 +99,18 @@ Allowed: chips, 2 px state bars, 2 px machine rules, citation chips, avatars, on
 Forbidden: coloured paragraphs, filled large surfaces, colour on date group headers, two hues on one
 element, a hue reused for a second meaning.
 
-Dark mode follows the system (Light / Dark / System). In dark, surfaces lift instead of casting shadows and
+Dark mode follows the system (Light / Dark / System). v1 ships the token structure only (D2): every colour a
+component reads is a semantic token in `src/tokens.css`, so a dark set is a second block that redefines the same
+names; no dark values and no toggle yet. In dark, surfaces lift instead of casting shadows and
 every hue keeps its job at the same lightness relationship.
 
 ## 4. Space, shape, depth
 
 - Spacing scale: 4 / 8 / 12 / 16 / 24 / 28 / 32 / 40 / 48. Inside a card 8 or 16; between sections 28 to 32.
-- Radii: `8px` cards, controls and inputs (`--radius`). `999px` chips, avatars, recorder. `6px 6px 0 0`
-  for note paper meeting the bottom edge.
-- Elevation: exactly one, on the open note paper and the floating recorder:
+- Radii (D1): `12px` cards, note paper, banners and dialogs (`--radius-surface`); `8px` controls and inputs
+  (`--radius-control`); `999px` chips, avatars, recorder (`--radius-pill`). `6px 6px 0 0` for note paper
+  meeting the bottom edge.
+- Elevation: exactly one (`--elevation-soft`), on the open note paper, the floating recorder, the primary button and dialogs:
   `0 1px 2px rgba(16,20,22,.06), 0 6px 16px -8px rgba(16,20,22,.12)`. **No glow**: on a light canvas a
   radial light reads as a smudge. The first attempt at one was measured, rejected and removed.
 - Window chrome: macOS (v1) transparent title bar, native traffic lights, 40 px drag area. Windows and
@@ -138,7 +144,7 @@ opacity fade, no delays, no movement. During recording, nothing in the notes are
 ## 6. Component states
 
 Every interactive component: `default`, `hover` (background `--border` tone), `active` (scale .995),
-`focus-visible` (2 px `--accent` ring, 4 px offset, never removed), `disabled` (45 % opacity, default
+`focus-visible` (2 px `--petrol` ring, 2 px offset, never removed), `disabled` (45 % opacity, default
 cursor, tooltip explaining why), `loading` (14 px spinner, label kept).
 
 - **Record button**: `idle`, `starting`, `recording` (brick dot, tabular timer), `paused`, `stopping`,

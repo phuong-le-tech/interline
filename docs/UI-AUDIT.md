@@ -222,6 +222,27 @@ Dependencies: WP2 and WP3 need WP1. WP2 and WP3 are independent and can run in p
 | D13 | Quit during a recording | Native confirmation from the Tauri shell with the same dialog language; "Keep recording" default |
 | D14 | Brief | Collapsed line stays; open = card, machine lines in annotation ink with citations, raw list fallback with no model |
 
+### Decisions ruled
+
+Ruled by the coordinator; these replace the "recommended default" column above.
+
+| ID | Ruling |
+|---|---|
+| D1 | 12 px radius for cards, paper and dialogs, 8 px for controls; note text 17 px / 400 serif for human AND machine text (ink difference only); focus ring offset 2 px; the recorder pill uses the soft elevation; `DESIGN-SYSTEM.md` section 4 now says 12 |
+| D2 | Dark mode: token structure only (CSS variables ready for a dark set, no dark values shipped, no toggle) |
+| D3 | Card summary = first user line, never invented text, none when the note is empty |
+| D4 | Empty home: "No meetings yet. Press Record when your next one starts." + Record primary, no illustration |
+| D5 | Mine / Enhanced = segmented control in the paper header, keeps the radiogroup semantics |
+| D6 | No profile block, greeting without a name |
+| D7 | Banners: neutral hairline tint for info and permission explanations; ochre only for "owed" (the FileVault warning stays ochre); brick only for failed or recording |
+| D8 | Trash lives in Settings > Storage (plus a quiet link in the feed footer), not a rail entry |
+| D9 | Onboarding: full window, centred 560 px column, 4-dot indicator, no rail, one primary per step, "Later" and "Configure" equal weight |
+| D10 | Settings: left sub-nav 160 px + 640 px content column, hairline separators, no card in card |
+| D11 | One Dialog component: radius 12, hairline edge, soft elevation, backdrop `rgba(21,24,26,.2)`, default focus on the safe action, destructive confirm = `--signal` |
+| D12 | Palette 560 px, top-anchored 96 px, groups Actions / Meetings / Passages, mono footer hints |
+| D13 | Quit-during-recording native dialog: out of scope (Rust shell budget); `apps/desktop/src-tauri` is not touched |
+| D14 | Brief: collapsed line stays; open = card with machine lines in annotation ink and citations; raw list fallback |
+
 ## 7. Counts
 
 Totals: **75 deltas** = 18 high, 42 medium, 15 low (cross-cutting X1-X16 and per-screen H, R, N, B, O, S, E, A rows).
