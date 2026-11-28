@@ -1,0 +1,26 @@
+/* Dialog (D11): one component. Radius 12, hairline edge, soft elevation, scrim backdrop, no entrance (dialogs open from the keyboard). */
+dialog {
+  color: var(--fg);
+  background: var(--surface);
+  max-width: min(40rem, calc(100vw - 4rem));
+  max-height: calc(100vh - 4rem);
+  border: 1px solid var(--outer-edge);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--elevation-soft);
+  padding: var(--space-5);
+}
+dialog::backdrop { background: var(--scrim); }
+dialog h2 { margin-bottom: var(--space-2); }
+dialog > p { margin-block: var(--space-2); }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); margin-top: var(--space-5); }
+
+.consent { max-width: min(32rem, calc(100vw - 4rem)); }
+.consent label { min-height: 44px; }
+.consent-sentence { padding: var(--space-3) var(--space-4); background: var(--neutral-tint); border-radius: var(--radius-control); }
+
+.shortcut-list { margin: 0; }
+.shortcut-list > div { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: 44px; border-bottom: 1px solid var(--separator); }
+.shortcut-list > div:last-child { border-bottom: 0; }
+.shortcut-list dt { order: 2; display: flex; gap: var(--space-1); }
+.shortcut-list dd { order: 1; margin: 0; }
+kbd.key { font-family: var(--font-mono); font-size: var(--text-data); font-weight: var(--weight-data); padding: 2px var(--space-2); border: 1px solid var(--outer-edge); border-radius: var(--radius-control); background: var(--bg); }

@@ -1,0 +1,43 @@
+/* Settings (D10): left sub-nav 160 px + 640 px content column, hairline separators, no card in card. */
+.settings-screen { display: grid; grid-template-columns: 160px minmax(0, 640px); column-gap: var(--space-8); align-items: start; }
+.settings-screen > h2 { grid-column: 1 / -1; font-size: var(--text-page-title); font-weight: var(--weight-page-title); line-height: var(--leading-page-title); letter-spacing: var(--tracking-page-title); margin-bottom: var(--space-5); }
+.settings-nav { display: grid; gap: var(--nav-gap); position: sticky; top: 0; }
+.settings-nav button { width: 100%; text-align: start; color: var(--muted); background: transparent; border-color: transparent; }
+.settings-nav button:hover:not(:disabled) { color: var(--fg); background: var(--border); }
+.settings-nav [aria-current='page'] { color: var(--fg); background: var(--border); font-weight: var(--weight-card-title); }
+.settings-content { min-width: 0; }
+.settings-content > h3 { font-size: var(--text-card-title); font-weight: var(--weight-card-title); letter-spacing: var(--tracking-card-title); margin-bottom: var(--space-4); }
+.settings-content h3:focus { outline: none; }
+.settings-content section, .settings-content > dl { margin: 0; padding-block: var(--space-5); border-top: 1px solid var(--separator); }
+.settings-content > h3 + section, .settings-content > h3 + dl { border-top: 0; padding-top: 0; }
+.settings-content section h3, .settings-content section h4 { font-size: var(--text-ui); font-weight: 600; margin-bottom: var(--space-2); }
+.settings-content section section { padding-block: var(--space-3); border-top: 0; }
+.settings-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0; }
+.settings-content ul, .onboarding ul { list-style: none; margin: 0; padding: 0; }
+.settings-content ul > li, .onboarding ul > li { padding-block: var(--space-3); border-bottom: 1px solid var(--separator); }
+.settings-content ul > li:last-child, .onboarding ul > li:last-child { border-bottom: 0; }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
+.setting-row label { margin: 0; }
+.settings-content form label:not(:has(> input[type='checkbox'])) { flex-direction: column; align-items: flex-start; gap: var(--space-1); min-height: 0; }
+.settings-content form select { width: min(100%, 28rem); }
+.settings-content dl { margin: 0; }
+.settings-content dl > div, .storage-usage > div { display: flex; justify-content: space-between; gap: var(--space-4); padding-block: var(--space-2); }
+.settings-content dd { margin: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+.settings-content dt { font-weight: var(--weight-label); }
+
+/* S8: trash rows, restore quiet; permanent delete only asks, the signal-coloured confirmation is the dialog. */
+.trash-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.trash-row .settings-actions { margin: 0; }
+
+/* S6: speech model rows, shared with onboarding. */
+.model-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-4); }
+.model-list .model-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.model-list [role='progressbar'] { grid-column: 1 / -1; width: 100%; }
+.model-list [role='progressbar'] .bar-fill { background: var(--petrol); }
+.model-list li > p { grid-column: 1 / -1; margin: 0; }
+
+@media (max-width: 760px) {
+  .settings-screen { grid-template-columns: minmax(0, 1fr); }
+  .settings-nav { position: static; display: flex; flex-wrap: wrap; }
+  .settings-nav button { width: auto; }
+}

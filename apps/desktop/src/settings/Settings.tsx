@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { inTauri, type CoreClient, type ModelView, SystemSettings } from '../coreClient';
 import { setLanguage, translate, useI18n, type Language } from '../i18n/useI18n';
-import { formatBytes } from '../liveState';
 import { Models } from '../Models';
 import type { Levels } from '../Meters';
 import { PrivacyData } from './PrivacyData';
+import { Storage } from './Storage';
+import { ShortcutList } from './Shortcuts';
 import { Permissions, AudioTest } from './Permissions';
 import { Providers } from './Providers';
 import { CalendarSettings } from './CalendarSettings';
@@ -39,24 +40,20 @@ export function Settings(props: SettingsProps) {
     <div className="settings-content">
       <h3 ref={heading} tabIndex={-1}>{t(section)}</h3>
       {section === 'general' && <>
-        <label htmlFor={languageId}>{t('language')}</label><select id={languageId} value={language} disabled={busy} onChange={(event) => {
+        <div className="setting-row"><label htmlFor={languageId}>{t('language')}</label><select id={languageId} value={language} disabled={busy} onChange={(event) => {
           const next = event.target.value as Language;
           setBusy(true); setError(''); setMessage('');
           void client.saveUiPreferences({ language: next }).then(() => { setLanguage(next); setMessage(translate(next, 'saved')); })
             .catch((e: unknown) => setError(e)).finally(() => setBusy(false));
-        }}><option value="en">{t('english')}</option><option value="fr">{t('french')}</option></select>
-        <h4>{t('shortcuts')}</h4><p>{t('shortcut_search')}</p>
+        }}><option value="en">{t('english')}</option><option value="fr">{t('french')}</option></select></div>
+        <section aria-label={t('shortcuts')}><h4>{t('shortcuts')}</h4><ShortcutList /></section>
       </>}
       {section === 'audio' && <><Permissions client={client} system={system} onUpdate={setSystem} /><AudioTest {...props} /></>}
       {section === 'transcription' && <Models models={props.models} onDownload={props.onDownload} system={system} />}
       {section === 'ai' && <Providers client={client} />}
       {section === 'calendar' && <CalendarSettings client={client} system={system} onUpdate={setSystem} />}
-      {section === 'privacy' && <PrivacyData client={client} onChanged={props.onChanged} />}
-      {section === 'storage' && system && <dl>
-        <dt>{t('audio')}</dt><dd>{t('audio_used', { size: formatBytes(system.audio_bytes) })}</dd>
-        <dt>{t('models')}</dt><dd>{t('models_used', { size: formatBytes(system.model_bytes) })}</dd>
-        <dt>{t('storage')}</dt><dd>{t('disk_free', { size: formatBytes(system.free_bytes) })}</dd>
-      </dl>}
+      {section === 'privacy' && <PrivacyData client={client} />}
+      {section === 'storage' && <Storage client={client} system={system} onChanged={props.onChanged} />}
       {section === 'about' && <><p>Interline {system?.version ?? t('unknown')}</p><p>{t('license')}</p>
         {inTauri() && <UpdateCheck check={() => invoke<string | null>('check_update')} install={() => invoke<void>('install_update')} />}</>}
       {message && <p role="status">{message}</p>}{Boolean(error) && <p role="alert">{errorMessage(error)}</p>}

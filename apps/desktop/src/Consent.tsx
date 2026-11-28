@@ -53,7 +53,7 @@ export function Consent({ locale, onContinue, onCancel }: {
       onCancel={() => { if (!submitting.current) onCancel(); }}>
       <h2 id={titleId}>{t('consent_title')}</h2>
       <p id={reminderId}>{t('consent_reminder')}</p>
-      <p>{CONSENT_SENTENCES[language]}</p>
+      <p className="consent-sentence">{CONSENT_SENTENCES[language]}</p>
       <button type="button" onClick={() => void copy()}>{t('copy')}</button>
       {copied && <p role="status">{t('copied')}</p>}
       <label><input type="checkbox" checked={doNotRemind} disabled={busy} onChange={(e) => setDoNotRemind(e.target.checked)} />{t('consent_checkbox')}</label>

@@ -27,7 +27,7 @@ import { setLanguage, detectLanguage, useI18n, stateLabel } from './i18n/useI18n
 import { DeleteConfirmation } from './settings/DeleteConfirmation';
 import { trayState } from './trayState';
 import { Banner } from './ui/Banner';
-import { Dialog } from './ui/Dialog';
+import { ShortcutsDialog } from './settings/Shortcuts';
 import { Shell } from './shell/Shell';
 
 const SLOW_START_MS = 1500;
@@ -327,6 +327,25 @@ export function App() {
     requestAnimationFrame(() => [...document.querySelectorAll<HTMLButtonElement>('.settings-nav button')].find((b) => b.textContent === t('storage'))?.click());
   };
 
+  const bannerStack = (
+    <div className="banner-stack">
+      {status === 'capture restarting' && <Banner role="alert">{t('capture_restarting')}</Banner>}
+      {(Object.entries(banners) as [PermissionKind, string][]).map(([kind, uri]) => (
+        <PermissionBanner key={kind} kind={kind} settingsUri={uri} />
+      ))}
+      {Boolean(error) && <Banner tone="error" role="alert">{errorMessage(error)}</Banner>}
+    </div>
+  );
+
+  // D9: onboarding owns the whole window, with no rail or recorder controls behind it.
+  if (client && preferences && !preferences.onboarding_done) {
+    return (
+      <Onboarding client={client} models={models} onDownload={(id) => { void download(id); }} levels={levels} active={busy}
+        onTestDisposed={audioTestDisposed} onError={setError} onChanged={() => { void refreshMeetings(client); }}
+        onComplete={() => setPreferences({ ...preferences, onboarding_done: true })}>{bannerStack}</Onboarding>
+    );
+  }
+
   return (
     <>
     <Shell
@@ -345,11 +364,7 @@ export function App() {
         </>
       )}>
       {!client && slowStart && <p>{t('starting_app')}</p>}
-      {status === 'capture restarting' && <Banner role="alert">{t('capture_restarting')}</Banner>}
-      {(Object.entries(banners) as [PermissionKind, string][]).map(([kind, uri]) => (
-        <PermissionBanner key={kind} kind={kind} settingsUri={uri} />
-      ))}
-      {Boolean(error) && <Banner tone="error" role="alert">{errorMessage(error)}</Banner>}
+      {bannerStack}
       {upcoming && client && (
         <Banner tone="owed" role="status">
           <Icon name="calendar" />
@@ -361,11 +376,7 @@ export function App() {
           <button type="button" className="btn-quiet" onClick={() => setUpcoming(undefined)}>{t('dismiss')}</button>
         </Banner>
       )}
-      {client && preferences && !preferences.onboarding_done ? (
-        <Onboarding client={client} models={models} onDownload={(id) => { void download(id); }} levels={levels} active={busy}
-          onTestDisposed={audioTestDisposed} onError={setError} onChanged={() => { void refreshMeetings(client); }}
-          onComplete={() => setPreferences({ ...preferences, onboarding_done: true })} />
-      ) : view === 'settings' && client ? (
+      {view === 'settings' && client ? (
         <Settings client={client} models={models} onDownload={(id) => { void download(id); }} levels={levels} active={busy}
           onTestDisposed={audioTestDisposed} onError={setError} onChanged={() => { void refreshMeetings(client); }} />
       ) : view === 'models' ? (
@@ -406,7 +417,7 @@ export function App() {
           }}
         />
       )}
-      {shortcutsOpen && <Shortcuts onClose={() => setShortcutsOpen(false)} />}
+      {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {consentMeetingId !== undefined && client && (
         <Consent locale={document.documentElement.lang || navigator.language}
           onCancel={() => setConsentMeetingId(undefined)}
@@ -429,12 +440,4 @@ export function App() {
     )}
     </>
   );
-}
-
-function Shortcuts({ onClose }: { onClose: () => void }) {
-  const { t } = useI18n();
-  return <Dialog label={t('shortcuts')} onCancel={onClose}>
-    <h2>{t('shortcuts')}</h2><p>{t('shortcut_search')}</p>
-    <div className="dialog-actions"><button type="button" onClick={onClose}>{t('dismiss')}</button></div>
-  </Dialog>;
 }

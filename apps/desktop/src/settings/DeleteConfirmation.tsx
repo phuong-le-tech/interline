@@ -11,7 +11,7 @@ export function DeleteConfirmation({ title, permanent, onConfirm, onCancel }: {
   const [error, setError] = useState<unknown>();
   const submitting = useRef(false);
   return <Dialog labelledBy={id} describedBy={`${id}-description`} onCancel={() => { if (!submitting.current) onCancel(); }}>
-    <h3 id={id}>{permanent ? t('permanently_delete') : t('move_trash')}: {title}</h3>
+    <h2 id={id}>{permanent ? t('permanently_delete') : t('move_trash')}: {title}</h2>
     <p id={`${id}-description`}>{permanent
       ? t('erase_description')
       : t('trash_description')}</p>

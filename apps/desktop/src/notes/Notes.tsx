@@ -6,6 +6,7 @@ import { AiAddition } from './AiAddition';
 import { EnhancedToggle } from './EnhancedToggle';
 import { Brief } from './Brief';
 import { Icon } from '../ui/Icon';
+import { Banner } from '../ui/Banner';
 
 export type ViewMode = 'mine' | 'enhanced';
 
@@ -198,7 +199,7 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
           </div>
         </header>
         {Boolean(error) && <p role="alert">{errorMessage(error)}</p>}
-        {!coreAlive && <p role="status">{t('engine_restarting')}</p>}
+        {!coreAlive && <Banner role="status">{t('engine_restarting')}</Banner>}
         <div className="paper-body">
           <p className="promise">{t('promise_line')}</p>
           <p className="legend mono" aria-hidden="true">

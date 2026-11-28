@@ -16,7 +16,7 @@ export function PermissionBanner({ kind, settingsUri }: { kind: PermissionKind; 
   return (
     <Banner role="alert">
       <p>{t(`permission_${kind}`)}</p>
-      <a href={settingsUri} onClick={open}>
+      <a className="banner-action" href={settingsUri} onClick={open}>
         {t('open_system_settings')}
       </a>
     </Banner>
