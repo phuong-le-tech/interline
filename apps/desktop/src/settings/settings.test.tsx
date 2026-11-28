@@ -7,6 +7,7 @@ import { Trash } from './Trash';
 import { Privacy } from './Privacy';
 import { UpdateCheck } from './UpdateCheck';
 import { FileVaultNotice } from './FileVaultNotice';
+import { ShortcutList, ShortcutsDialog } from './Shortcuts';
 
 afterEach(cleanup);
 HTMLDialogElement.prototype.showModal = function () { this.open = true; };
@@ -94,4 +95,10 @@ describe('Privacy and data components', () => {
     expect(screen.getByRole('status').getAttribute('style')).toBeNull();
   });
 
+  it('lists every shortcut once, in settings and in the dialog', () => {
+    const { container } = render(<><ShortcutList /><ShortcutsDialog onClose={vi.fn()} /></>);
+    expect(container.querySelectorAll('.shortcut-list')).toHaveLength(2);
+    expect(screen.getAllByText('Show keyboard shortcuts')).toHaveLength(2);
+    expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
+  });
 });

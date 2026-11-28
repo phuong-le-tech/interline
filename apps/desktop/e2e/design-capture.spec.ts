@@ -172,9 +172,9 @@ test.describe('design capture', () => {
       await page.getByRole('button', { name: /^Delete / }).first().click();
       await page.getByRole('dialog').getByRole('button', { name: 'Move to trash' }).click();
       await click(page, 'Settings');
-      await click(page, 'Privacy');
+      await click(page, 'Storage');
       await expect(page.getByRole('list', { name: 'Trashed meetings' })).toBeVisible();
-      await shot(page, '30-trash-in-privacy');
+      await shot(page, '30-trash-in-storage');
       await page.getByRole('button', { name: /^Permanently delete / }).first().click();
       await shot(page, '31-delete-permanent-confirmation');
       await page.keyboard.press('Escape');
