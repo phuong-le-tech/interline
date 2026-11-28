@@ -49,6 +49,4 @@
   .notes-view:not(:has(.segmented :focus-visible)) .ai-addition:nth-of-type(3) { animation-delay: 95ms; }
   .notes-view:not(:has(.segmented :focus-visible)) .ai-addition:nth-of-type(n + 4) { animation-delay: 150ms; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .ai-addition { animation: reduced-fade var(--dur-fade) linear both; }
-}
+/* Reduced motion: the additions simply appear (no animation at all). */

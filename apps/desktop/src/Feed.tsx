@@ -64,7 +64,7 @@ function MeetingCard({ client, meeting, busy, onOpen, onDelete }: {
           </time>
         )}
         <span className="card-chips">
-          {minutes != null && <span className="chip-duration mono">{new Intl.NumberFormat(language, { style: 'unit', unit: 'minute', unitDisplay: 'narrow' }).format(minutes)}</span>}
+          {minutes != null && <span className="chip-duration mono">{new Intl.NumberFormat(language, { style: 'unit', unit: 'minute', unitDisplay: 'narrow' }).format(minutes)}</span>}{' '}
           <span className={`chip chip-${tone}`}>{stateLabel(meeting.status, t)}</span>
         </span>
       </div>

@@ -82,7 +82,10 @@ export function Palette({ client, onClose, onOpenMeeting, onOpenSettings }: Prop
             </li>
           ))}
         </ul>
-        <p className="palette-hints mono" aria-hidden="true">{t('palette_hints')}</p>
+        <div className="palette-foot">
+          <p className="palette-hints mono" aria-hidden="true">{t('palette_hints')}</p>
+          <button type="button" className="btn-quiet" onClick={onClose}>{t('dismiss')}</button>
+        </div>
       </div>
     </Dialog>
   );

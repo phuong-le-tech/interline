@@ -7,4 +7,5 @@
 .palette [role='option'] { min-height: 44px; display: flex; align-items: center; padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); cursor: pointer; }
 .palette [role='option'][aria-selected='true'] { background: var(--border); }
 .palette-empty { margin: var(--space-3); color: var(--muted); }
-.palette-hints { margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-3) 0; border-top: 1px solid var(--separator); color: var(--muted); white-space: pre; }
+.palette-foot { display: flex; align-items: center; justify-content: space-between; margin-top: var(--space-2); border-top: 1px solid var(--separator); }
+.palette-hints { margin: 0; padding: 0 var(--space-3); color: var(--muted); white-space: pre; }
