@@ -120,6 +120,17 @@ Rationale: [`docs/adr/ADR-001-stack-hybride.md`](docs/adr/ADR-001-stack-hybride.
 | `docs/PACKAGING.md`, `docs/RELEASE.md` | Local packaging, measured budgets, release procedure |
 | `docs/adr/` | Architecture decision records |
 
+## Commands
+
+Use JDK 21 and pnpm 12.16.1. Details and the Swift and Rust checks are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+```sh
+cd services/core && ./mvnw -B verify
+cd apps/desktop && pnpm install && pnpm lint && pnpm typecheck && pnpm test
+pnpm test:e2e     # needs the core jar built first: ./mvnw -B -DskipTests package
+pnpm tauri dev    # native smoke test on macOS
+```
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
