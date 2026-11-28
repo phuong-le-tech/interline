@@ -67,8 +67,8 @@ function MeetingCard({ client, meeting, busy, onOpen, onDelete }: {
           {minutes != null && <span className="chip-duration mono">{new Intl.NumberFormat(language, { style: 'unit', unit: 'minute', unitDisplay: 'narrow' }).format(minutes)}</span>}{' '}
           <span className={`chip chip-${tone}`}>{stateLabel(meeting.status, t)}</span>
         </span>
-      </div>
-      <p className="card-title">{meeting.title || meeting.id.slice(0, 8)}</p>
+      </div>{' '}
+      <p className="card-title">{meeting.title || meeting.id.slice(0, 8)}</p>{' '}
       {summary && <p className="card-summary">{summary}</p>}
       <div className="card-actions">
         <button type="button" className="btn-quiet" onClick={() => onOpen(meeting.id)} aria-label={t('open_notes')}>{t('notes')}</button>
