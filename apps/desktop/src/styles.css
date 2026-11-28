@@ -51,19 +51,6 @@ form input:not([type='checkbox']):not([type='radio']) { width: min(100%, 28rem);
 .btn-quiet { background: transparent; border-color: transparent; }
 .btn-destructive { background: var(--signal); color: var(--on-fill); border-color: transparent; }
 .btn-destructive:hover:not(:disabled) { background: var(--signal); }
-.btn-loading { position: relative; }
-.btn-loading::after {
-  content: '';
-  width: 14px;
-  height: 14px;
-  margin-inline-start: var(--space-2);
-  border: 2px solid currentcolor;
-  border-inline-end-color: transparent;
-  border-radius: var(--radius-pill);
-  display: inline-block;
-  vertical-align: -2px;
-  animation: spin 800ms linear infinite;
-}
 
 /* ---- Chip / status ---- */
 .chip {
@@ -180,5 +167,4 @@ form input:not([type='checkbox']):not([type='radio']) { width: min(100%, 28rem);
   html { scroll-behavior: auto; }
   .motion-enter { animation: reduced-fade var(--dur-fade) linear both; animation-delay: 0ms; }
   .rail-indicator.sliding { transition: none; }
-  .btn-loading::after { animation: reduced-fade var(--dur-fade) linear both; }
 }

@@ -17,22 +17,30 @@ describe('design tokens are the only source of colour and type', () => {
   const files = sources(root);
   const offenders = (pattern: RegExp) => files.flatMap((file) => (readFileSync(file, 'utf8').match(pattern) ?? []).map((hit) => `${file.slice(root.length + 1)}: ${hit}`));
 
-  it('has no colour literal outside tokens.css', () => {
+  it('has no colour literal outside tokens.css (hex, functions, named colours)', () => {
     expect(offenders(/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color-mix)\(/g)).toEqual([]);
+    const named = 'white|black|red|green|blue|gray|grey|yellow|orange|purple|pink|brown|silver|gold|navy|teal|cyan|magenta|lime|maroon|olive|aqua|fuchsia|crimson|tomato|coral|salmon|indigo|violet|beige|ivory';
+    expect(offenders(new RegExp(`(?:color|background|border|fill|stroke|outline|shadow)[\\w-]*:[^;{}]*(?<![-\\w])(?:${named})(?![-\\w])`, 'gi'))).toEqual([]);
   });
-  it('has no font stack outside tokens.css and fonts.css (var(--font-*) only)', () => {
+  it('has no font stack outside tokens.css and fonts.css (var(--font-*) only, font shorthand included)', () => {
     expect(offenders(/font-family:\s*(?!var\()\S[^;]*/g)).toEqual([]);
+    expect(offenders(/(?<![-\w])font:\s*(?!inherit\b|var\()\S[^;]*/g)).toEqual([]);
   });
-  it('has no hard-coded radius or shadow in styles.css', () => {
-    expect(offenders(/border-radius:\s*\d|box-shadow:\s*(?!var\()(?!none)\S[^;]*/g)).toEqual([]);
+  it('has no hard-coded radius, shadow or drop-shadow in any stylesheet or source file', () => {
+    expect(offenders(/border-radius:\s*\d|box-shadow:\s*(?!var\()(?!none)\S[^;]*|drop-shadow\((?!var\()[^)]*\)/g)).toEqual([]);
   });
 });
 
 /** The audit_ui-style contrast check for the new tokens (docs/DESIGN-SYSTEM.md section 3 "Measured contrast"). */
-describe('token contrast (WCAG 2.1)', () => {
-  const css = readFileSync(join(root, 'tokens.css'), 'utf8');
-  const raw: Record<string, string> = {};
-  for (const [, name, value] of css.matchAll(/(--[\w-]+):\s*([^;]+);/g)) raw[name] ??= value.trim();
+describe('token contrast (WCAG 2.1), every theme defined in tokens.css', () => {
+  const css = readFileSync(join(root, 'tokens.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  // Every block that defines colour tokens is a theme; a later block (a dark set) overrides the base :root.
+  const blocks = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selector: m[1].trim(), defs: Object.fromEntries([...m[2].matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((d) => [d[1], d[2].trim()])) }));
+  const colour = (defs: Record<string, string>) => Object.keys(defs).some((name) => /^#|^rgba?\(/.test(defs[name]));
+  const base = blocks.find((b) => b.selector === ':root' && colour(b.defs))!.defs;
+  const themes = [{ name: 'base', raw: base }, ...blocks.filter((b) => b.defs !== base && colour(b.defs)).map((b) => ({ name: b.selector, raw: { ...base, ...b.defs } }))];
+  it('reads at least the base theme', () => expect(themes[0].raw['--bg']).toBeTruthy());
+  describe.each(themes)('theme $name', ({ raw }) => {
   const resolve = (value: string): string => value.replace(/var\((--[\w-]+)\)/g, (_, name: string) => resolve(raw[name]));
   type Rgba = [number, number, number, number];
   const parse = (name: string): Rgba => {
@@ -76,5 +84,6 @@ describe('token contrast (WCAG 2.1)', () => {
   });
   it('raw ochre fails on its tint, which is why chips use ochre-ink', () => {
     expect(ratio(parse('--ochre'), flat('--ochre-tint'))).toBeLessThan(4.5);
+  });
   });
 });
