@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { CoreClient, ModelView, SystemSettings } from '../coreClient';
+import { inTauri, type CoreClient, type ModelView, SystemSettings } from '../coreClient';
 import { setLanguage, translate, useI18n, type Language } from '../i18n/useI18n';
 import { formatBytes } from '../liveState';
 import { Models } from '../Models';
@@ -8,6 +8,8 @@ import { PrivacyData } from './PrivacyData';
 import { Permissions, AudioTest } from './Permissions';
 import { Providers } from './Providers';
 import { CalendarSettings } from './CalendarSettings';
+import { UpdateCheck } from './UpdateCheck';
+import { invoke } from '@tauri-apps/api/core';
 
 const sections = ['general', 'audio', 'transcription', 'ai', 'calendar', 'privacy', 'storage', 'about'] as const;
 type Section = typeof sections[number];
@@ -55,7 +57,8 @@ export function Settings(props: SettingsProps) {
         <dt>{t('models')}</dt><dd>{t('models_used', { size: formatBytes(system.model_bytes) })}</dd>
         <dt>{t('storage')}</dt><dd>{t('disk_free', { size: formatBytes(system.free_bytes) })}</dd>
       </dl>}
-      {section === 'about' && <><p>Interline {system?.version ?? t('unknown')}</p><p>{t('license')}</p></>}
+      {section === 'about' && <><p>Interline {system?.version ?? t('unknown')}</p><p>{t('license')}</p>
+        {inTauri() && <UpdateCheck check={() => invoke<string | null>('check_update')} install={() => invoke<void>('install_update')} />}</>}
       {message && <p role="status">{message}</p>}{Boolean(error) && <p role="alert">{errorMessage(error)}</p>}
     </div>
   </section>;
