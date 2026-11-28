@@ -1,0 +1,35 @@
+/* Banners (D7): neutral hairline tint for info and permission explanations, owed (ochre) only for something owed,
+   error (brick) only for a failure. Alerts without a component get the error look. */
+.banner, p[role='alert'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  max-width: none;
+  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+  color: var(--fg);
+  background: var(--neutral-tint);
+  border: 1px solid var(--outer-edge);
+  border-inline-start: 2px solid var(--muted);
+  border-radius: var(--radius-surface);
+}
+.banner > p { margin: 0; }
+.banner-owed { background: var(--ochre-tint); border-color: var(--ochre-ring); border-inline-start-color: var(--ochre); }
+.banner-error, p[role='alert'] { background: var(--signal-tint); border-color: var(--signal-ring); border-inline-start-color: var(--signal); }
+
+/* The quiet action inside a banner (Open System Settings): a link that looks like a quiet button. */
+.banner-action {
+  padding: 0 var(--space-3);
+  border: 1px solid var(--outer-edge);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-weight: var(--weight-label);
+  text-decoration: none;
+}
+.banner-action:hover { background: var(--border); }
+
+/* E2/E3: page-level banners stay in view while the content scrolls. The opaque base keeps the tint readable. */
+.banner-stack { position: sticky; top: 0; z-index: 1; background: var(--bg); padding-block: var(--space-1); }
+.banner-stack:empty { display: none; }
+.banner-stack > .banner, .banner-stack > p[role='alert'] { margin: var(--space-2) 0; }
