@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Troubleshooting (permissions, install dialogs, logs)
+    url: https://github.com/phuong-le-tech/interline/blob/main/docs/TROUBLESHOOTING.md
+    about: Most install and permission problems are covered here.
+  - name: Report a security vulnerability privately
+    url: https://github.com/phuong-le-tech/interline/security/advisories/new
+    about: Do not open a public issue for a vulnerability.

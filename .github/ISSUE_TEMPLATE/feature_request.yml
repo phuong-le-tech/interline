@@ -1,0 +1,30 @@
+name: Feature request
+description: Suggest an improvement
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Interline has no telemetry and no account. Please check [PRIVACY](https://github.com/phuong-le-tech/interline/blob/main/PRIVACY.md) and the principles in the README: a request that needs an implicit network call, rewrites the user's words, or adds telemetry will not be accepted.
+
+        **Do not paste API keys, transcripts, audio, or your calendar (ICS) URL.**
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to see?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you tried (optional)
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version and chip (optional)
