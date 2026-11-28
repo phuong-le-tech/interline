@@ -1,0 +1,52 @@
+/* Recorder pill, level ticks, transcript peek (R1 to R5). Brick is the live hue; nothing here loops. */
+.recorder-dock {
+  position: fixed;
+  inset-block-end: var(--space-5);
+  inset-inline: var(--rail-width) 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  pointer-events: none;
+}
+.recorder-dock > * { pointer-events: auto; }
+.recorder {
+  --enter-rise: 10px;
+  --enter-scale: 0.98;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--outer-edge);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--elevation-soft);
+}
+.rec-dot { width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--signal); }
+.rec-timer { font-family: var(--font-mono); font-size: var(--text-ui); font-weight: var(--weight-data); min-width: 5ch; }
+
+.meters { display: flex; align-items: center; gap: var(--space-4); }
+.meters .meter-row { gap: var(--space-2); }
+.meters .meter-row > span { font-family: var(--font-mono); font-size: var(--text-data); color: var(--muted); }
+.meters .ticks { display: flex; align-items: center; gap: 2px; width: auto; height: 16px; background: none; border-radius: 0; overflow: visible; }
+.meters .ticks i { width: 3px; height: 14px; border-radius: var(--radius-pill); background: var(--border); }
+.meters .ticks i[data-lit='true'] { background: var(--signal); }
+
+.peek { width: min(36rem, calc(100vw - var(--rail-width) - var(--space-8))); background: var(--surface); border: 1px solid var(--outer-edge); border-radius: var(--radius-surface); box-shadow: var(--elevation-soft); display: flex; flex-direction: column; }
+.peek-toggle { align-self: flex-start; min-height: 44px; color: var(--muted); }
+.peek ul { list-style: none; margin: 0; padding: 0 var(--space-4) var(--space-3); max-height: 48px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: var(--space-1); }
+.peek.open ul { max-height: 200px; overflow-y: auto; justify-content: flex-start; }
+.peek li { --enter-rise: 8px; animation: enter var(--dur-enter) var(--motion-out) both; }
+.peek li strong { display: inline-block; padding: 0 var(--space-2); margin-inline-end: var(--space-1); color: var(--indigo); background: var(--indigo-tint); border-radius: var(--radius-pill); font-size: var(--text-label); font-weight: var(--weight-label); }
+.peek li.partial { color: var(--muted); }
+/* The peek opens with a rise on pointer activation only; a keyboard toggle never animates. */
+@media (prefers-reduced-motion: no-preference) {
+  .peek.open:not(:has(.peek-toggle:focus-visible)) ul { --enter-rise: 8px; animation: enter 260ms var(--motion-spring) both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .peek li { animation: reduced-fade var(--dur-fade) linear both; }
+}
+@media (max-width: 760px) {
+  .meters .meter-row > span { display: none; }
+}

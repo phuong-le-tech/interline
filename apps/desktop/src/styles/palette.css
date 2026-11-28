@@ -1,0 +1,10 @@
+/* Command palette (D12): 560 px, top-anchored 96 px, groups, mono hints. The Dialog supplies edge, radius, elevation and scrim. */
+.palette-dialog { width: 560px; max-width: calc(100vw - var(--space-8)); margin: 96px auto 0; padding: 0; overflow: visible; }
+.palette { padding: var(--space-3); }
+.palette input { width: 100%; box-sizing: border-box; }
+.palette ul { list-style: none; margin: var(--space-2) 0 0; padding: var(--space-1); max-height: 24rem; overflow-y: auto; }
+.palette-group { display: block; padding: var(--space-3) var(--space-3) var(--space-1); color: var(--muted); font-size: var(--text-label); font-weight: var(--weight-label); }
+.palette [role='option'] { min-height: 44px; display: flex; align-items: center; padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); cursor: pointer; }
+.palette [role='option'][aria-selected='true'] { background: var(--border); }
+.palette-empty { margin: var(--space-3); color: var(--muted); }
+.palette-hints { margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-3) 0; border-top: 1px solid var(--separator); color: var(--muted); white-space: pre; }

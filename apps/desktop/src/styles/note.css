@@ -1,0 +1,54 @@
+/* Note paper (N1 to N11, X12): 12 px paper, 680 px column, serif 17 / 400 for both inks, ink difference only. */
+.column[data-view='notes'] { max-width: var(--column-max); }
+.notes-view { display: grid; gap: var(--space-5); }
+.paper { background: var(--surface); border: 1px solid var(--outer-edge); border-radius: var(--radius-surface); box-shadow: var(--elevation-soft); padding: var(--space-8) var(--space-5) var(--space-7); }
+.paper > *, .paper-body > * { max-width: var(--note-column-max); margin-inline: auto; }
+.paper-head { margin-bottom: var(--space-5); }
+.paper-meta { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: 0 0 var(--space-2); color: var(--muted); letter-spacing: 0.06em; max-width: none; }
+.paper-title { margin: 0 0 var(--space-4); }
+.notes-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding-bottom: var(--space-4); border-bottom: 1px solid var(--separator); }
+.paper-hint, .enhancing { color: var(--muted); }
+.promise { margin: 0 0 var(--space-2); color: var(--muted); }
+.legend { display: flex; gap: var(--space-4); margin: 0 0 var(--space-5); color: var(--muted); }
+.legend span::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-inline-end: var(--space-2); background: var(--human-ink); }
+.legend .legend-ai::before { background: var(--petrol-stroke); }
+.section-label { margin: var(--space-6) 0 var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--separator); color: var(--muted); font-size: 13px; font-weight: 600; line-height: var(--leading-note); max-width: var(--note-column-max); }
+
+.notes-editor { min-height: 8rem; padding: 0; border: 0; font-family: var(--font-serif); font-size: var(--text-note); font-weight: var(--weight-note); line-height: var(--leading-note); color: var(--human-ink); white-space: pre-wrap; }
+.notes-editor > div { margin: 0; min-height: 1.6em; }
+.notes-editor:focus-visible { outline-offset: var(--space-2); }
+
+/* Machine ink: annotation ink + a 2 px petrol rule. Proposed only; accepted and edited return to the human ink. */
+.ai-addition { position: relative; margin: var(--space-4) auto 0; padding-inline-start: var(--space-4); border-inline-start: 2px solid var(--petrol-stroke); color: var(--annotation-ink); font-family: var(--font-serif); font-size: var(--text-note); font-weight: var(--weight-note); line-height: var(--leading-note); }
+.ai-addition p { margin: 0; max-width: none; }
+.ai-addition[data-ai-state='accepted'], .ai-addition[data-ai-state='edited'] { border-inline-start-color: transparent; color: var(--human-ink); }
+.edited-mark { margin-inline-start: var(--space-2); color: var(--muted); }
+.ai-hint { display: none; margin-top: var(--space-1); color: var(--muted); }
+.ai-addition:focus-visible .ai-hint, .ai-addition:focus-within .ai-hint { display: block; }
+.ai-addition:focus-visible { outline-offset: var(--space-1); }
+
+/* Citation chip: inline mono pill, 44 px hit area through a pseudo-element. */
+.citation-chip { position: relative; display: inline-flex; align-items: center; min-width: 0; min-height: 0; margin-inline-start: var(--space-2); padding: 0 var(--space-2); color: var(--petrol); background: var(--petrol-tint); border: 1px solid var(--petrol-ring); border-radius: var(--radius-pill); font-family: var(--font-mono); font-size: var(--text-data); font-weight: var(--weight-data); line-height: var(--leading-data); vertical-align: baseline; }
+.citation-chip:hover:not(:disabled) { background: var(--petrol-tint); border-color: var(--petrol); }
+.citation-chip::after { content: ''; position: absolute; inset: 50% auto auto 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }
+
+.saved { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-6); margin-bottom: 0; color: var(--muted); }
+.saved .icon { width: 14px; height: 14px; color: var(--petrol); }
+.saved[data-pending='true'] .icon { color: var(--ochre-ink); }
+.transcript { max-width: var(--note-column-max); width: 100%; margin-inline: auto; }
+.transcript ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.transcript li { padding: var(--space-1) var(--space-2); border-radius: var(--radius-control); }
+.transcript li .mono { color: var(--muted); }
+.transcript li strong { color: var(--indigo); }
+.other-points { margin-top: var(--space-4); }
+
+/* Two inks, staggered 0 / 45 / 95 / 150 ms: additions fade in on arrival (opacity only), never after a keyboard action. */
+@media (prefers-reduced-motion: no-preference) {
+  .notes-view:not(:has(.segmented :focus-visible)) .ai-addition { --enter-rise: 0px; animation: enter var(--dur-fade) var(--motion-out) both; }
+  .notes-view:not(:has(.segmented :focus-visible)) .ai-addition:nth-of-type(2) { animation-delay: 45ms; }
+  .notes-view:not(:has(.segmented :focus-visible)) .ai-addition:nth-of-type(3) { animation-delay: 95ms; }
+  .notes-view:not(:has(.segmented :focus-visible)) .ai-addition:nth-of-type(n + 4) { animation-delay: 150ms; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-addition { animation: reduced-fade var(--dur-fade) linear both; }
+}

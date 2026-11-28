@@ -11,17 +11,19 @@ interface DialogProps {
   className?: string;
   /** Stop keydown at the dialog so global shortcuts do not fire behind it. */
   isolateKeys?: boolean;
+  /** CSS selector of the element to focus first instead of the first button (the palette focuses its field). */
+  initialFocus?: string;
   children: ReactNode;
 }
 
 /** The one modal (D11): showModal, focus on the first button (the safe action), focus trap, focus restored on close. */
-export function Dialog({ onCancel, labelledBy, describedBy, label, lang, className, isolateKeys, children }: DialogProps) {
+export function Dialog({ onCancel, labelledBy, describedBy, label, lang, className, isolateKeys, initialFocus, children }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const previous = document.activeElement;
     const element = dialog.current!;
     element.showModal();
-    element.querySelector<HTMLElement>('button')?.focus();
+    element.querySelector<HTMLElement>(initialFocus ?? 'button')?.focus();
     return () => {
       element.close();
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus();

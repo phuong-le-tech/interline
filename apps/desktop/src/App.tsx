@@ -11,7 +11,10 @@ import {
   type PermissionKind,
   type LiveTranscript,
 } from './liveState';
-import { Meters, type Levels } from './Meters';
+import type { Levels } from './Meters';
+import { Recorder, TranscriptPeek } from './Recorder';
+import { MeetingFeed, greetingKey, stateTone } from './Feed';
+import { Icon } from './ui/Icon';
 import { Models } from './Models';
 import { PermissionBanner } from './PermissionBanner';
 import { Notes } from './notes/Notes';
@@ -34,11 +37,15 @@ const MODEL_MISSING = 'model_missing';
 const SILENT_LEVELS: Levels = { mic: 0, system: 0 };
 
 const MAX_RECONNECT_BACKOFF_MS = 8000;
+/** The feed entrance plays on first load only (choreography), never when returning to it. */
+let feedEntered = false;
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
 export function App() {
-  const { t, errorMessage } = useI18n();
+  const { t, errorMessage, language } = useI18n();
+  const [feedEntrance] = useState(() => !feedEntered);
+  useEffect(() => { feedEntered = true; }, []);
   const translation = useRef(t);
   translation.current = t;
   const [preferences, setPreferences] = useState<UiPreferences>();
@@ -309,7 +316,19 @@ export function App() {
     if (client) void refreshMeetings(client).catch(setError);
   };
 
+  // The feed header owns the primary Record; on every other view it sits in the top bar. Never both (one control, one name).
+  const recordButton = (
+    <button type="button" className="btn-primary" onClick={record} disabled={!client || busy}>{t('record')}</button>
+  );
+  const now = new Date();
+  const openTrash = () => {
+    setView('settings');
+    // Seam until Settings accepts an initial section (WP3): click its Storage tab once it has rendered.
+    requestAnimationFrame(() => [...document.querySelectorAll<HTMLButtonElement>('.settings-nav button')].find((b) => b.textContent === t('storage'))?.click());
+  };
+
   return (
+    <>
     <Shell
       view={view}
       destination={view === 'settings' ? 'settings' : 'home'}
@@ -321,10 +340,8 @@ export function App() {
       actions={(
         <>
           <button type="button" className="btn-quiet" onClick={() => setView(view === 'models' ? 'live' : 'models')}>{t('models')}</button>
-          <p role="status">{stateLabel(status, t)}</p>
-          <Meters levels={levels} />
-          <button type="button" onClick={stop} disabled={!client || state !== 'recording'}>{t('stop')}</button>
-          <button type="button" className="btn-primary" onClick={record} disabled={!client || busy}>{t('record')}</button>
+          <p role="status" key={status} className={`stamp motion-enter ${status === 'idle' ? '' : `chip chip-${stateTone(state)}`}`}>{stateLabel(status, t)}</p>
+          {view !== 'live' && recordButton}
         </>
       )}>
       {!client && slowStart && <p>{t('starting_app')}</p>}
@@ -334,13 +351,15 @@ export function App() {
       ))}
       {Boolean(error) && <Banner tone="error" role="alert">{errorMessage(error)}</Banner>}
       {upcoming && client && (
-        <p role="status" aria-label={t('upcoming_meeting')}>
-          {upcoming.title} {t('starts_soon')}{' '}
+        <Banner tone="owed" role="status">
+          <Icon name="calendar" />
+          <span className="mono">{t('up_next')}</span>
+          <span aria-label={t('upcoming_meeting')}>{upcoming.title} {t('starts_soon')}</span>
           <button type="button" onClick={() => {
             void client.meetingFromEvent(upcoming.eventId).then(({ id }) => { setUpcoming(undefined); void refreshMeetings(client); openMeetingNotes(id); }).catch((e: unknown) => setError(e));
-          }}>{t('take_notes')}</button>{' '}
-          <button type="button" onClick={() => setUpcoming(undefined)}>{t('dismiss')}</button>
-        </p>
+          }}>{t('take_notes')}</button>
+          <button type="button" className="btn-quiet" onClick={() => setUpcoming(undefined)}>{t('dismiss')}</button>
+        </Banner>
       )}
       {client && preferences && !preferences.onboarding_done ? (
         <Onboarding client={client} models={models} onDownload={(id) => { void download(id); }} levels={levels} active={busy}
@@ -352,31 +371,22 @@ export function App() {
       ) : view === 'models' ? (
         <Models models={models} onDownload={(id) => void download(id)} />
       ) : view === 'notes' && selectedMeetingId ? (
-        <Notes client={client!} meetingId={selectedMeetingId} coreAlive={coreAlive} highlightedSegmentId={highlightedSegmentId} />
+        <Notes client={client!} meetingId={selectedMeetingId} coreAlive={coreAlive} highlightedSegmentId={highlightedSegmentId} meeting={meetings.find((m) => m.id === selectedMeetingId)} />
       ) : (
-        <>
-          <h2>{t('transcript')}</h2>
-          <ul aria-label={t('transcript')} aria-live="polite">
-            {transcript.rows.map((row) => (
-              <li key={row.key} aria-busy={!row.final} className={row.final ? undefined : 'partial'}>
-                <strong>{row.speaker}</strong> {row.text}
-              </li>
-            ))}
-          </ul>
-          {client && <Today client={client} onOpenMeeting={(id) => { void refreshMeetings(client); openMeetingNotes(id); }} />}
-          <h2>{t('meetings')}</h2>
-          <ul aria-label={t('meetings')}>
-            {meetings.map((meeting) => (
-              <li key={meeting.id}>
-                {meeting.title || meeting.id.slice(0, 8)} - {stateLabel(meeting.status, t)}{' '}
-                <button type="button" className="link" onClick={() => openMeetingNotes(meeting.id)} aria-label={t('open_notes')}>
-                  {t('notes')}
-                </button>{' '}
-                <button type="button" disabled={busy} aria-label={t('delete_named', { name: meeting.title || t('untitled') })} onClick={() => setDeleting(meeting)}>{t('delete')}</button>
-              </li>
-            ))}
-          </ul>
-        </>
+        <div className={`feed${feedEntrance ? ' motion-enter' : ''}`}>
+          <header className="feed-head">
+            <div>
+              <p className="mono feed-date">{now.toLocaleDateString(language, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+              <h1>{t(greetingKey(now.getHours()))}</h1>
+            </div>
+            {recordButton}
+          </header>
+          {client && (
+            <Today client={client} onOpenTrash={openTrash} onOpenMeeting={(id) => { void refreshMeetings(client); openMeetingNotes(id); }}>
+              <MeetingFeed client={client} meetings={meetings} busy={busy} onOpen={(id) => openMeetingNotes(id)} onDelete={setDeleting} />
+            </Today>
+          )}
+        </div>
       )}
       {deleting && client && <DeleteConfirmation title={deleting.title || t('untitled')} permanent={false} onCancel={() => setDeleting(undefined)} onConfirm={async () => {
         await client.deleteMeeting(deleting.id);
@@ -411,6 +421,13 @@ export function App() {
           }} />
       )}
     </Shell>
+    {busy && (
+      <div className="recorder-dock">
+        <TranscriptPeek transcript={transcript} />
+        <Recorder levels={levels} canStop={!!client && state === 'recording'} onStop={() => void stop()} />
+      </div>
+    )}
+    </>
   );
 }
 

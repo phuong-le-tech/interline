@@ -5,6 +5,11 @@ import { detectPlatform } from './platform';
 import './fonts.css';
 import './tokens.css';
 import './styles.css';
+import './styles/home.css';
+import './styles/recorder.css';
+import './styles/note.css';
+import './styles/brief.css';
+import './styles/palette.css';
 
 document.documentElement.dataset.platform = detectPlatform(navigator);
 

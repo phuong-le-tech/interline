@@ -61,7 +61,7 @@ export function Brief({ client, meetingId }: { client: CoreClient; meetingId: st
       {brief.ai?.status === 'stale' && <p role="status">{t('brief_stale')}</p>}
       {Boolean(error) && <p role="alert">{errorMessage(error)}</p>}
       {brief.ai?.status === 'ok' && brief.ai.lines.length > 0 && (
-        <div className="ai-addition" aria-label={t('ai_brief')}>
+        <div className="brief-lines" aria-label={t('ai_brief')}>
           {brief.ai.lines.map((line, index) => (
             <p key={index}>
               {line.text}{' '}
@@ -91,8 +91,8 @@ export function Brief({ client, meetingId }: { client: CoreClient; meetingId: st
         {brief.openActions.map((a) => (
           <li key={a.id}>
             {a.text}
-            {a.ownerLabel ? ` - ${a.ownerLabel}` : ''}
-            {a.dueDate ? t('due_date', { date: a.dueDate }) : ''}
+            {a.ownerLabel && <> - <span className="owner">{a.ownerLabel}</span></>}
+            {a.dueDate && <span className="due">{t('due_date', { date: a.dueDate })}</span>}
           </li>
         ))}
       </ul>

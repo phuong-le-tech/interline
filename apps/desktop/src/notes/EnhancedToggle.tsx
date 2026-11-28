@@ -1,5 +1,5 @@
 import { useI18n } from '../i18n/useI18n';
-import React from 'react';
+import { Segmented } from '../ui/Segmented';
 
 export type Mode = 'mine' | 'enhanced';
 
@@ -8,30 +8,9 @@ interface Props {
   onChange: (mode: Mode) => void;
 }
 
-export const EnhancedToggle: React.FC<Props> = ({ mode, onChange }) => {
+/** D5: Mine / Enhanced as a segmented control; the radiogroup named Version is unchanged. */
+export function EnhancedToggle({ mode, onChange }: Props) {
   const { t } = useI18n();
-  return (
-  <fieldset role="radiogroup" aria-label={t('version')}>
-    <label>
-      <input
-        type="radio"
-        name="version"
-        value="mine"
-        checked={mode === 'mine'}
-        onChange={() => onChange('mine')}
-      />
-      {t('mine')}
-    </label>
-    <label>
-      <input
-        type="radio"
-        name="version"
-        value="enhanced"
-        checked={mode === 'enhanced'}
-        onChange={() => onChange('enhanced')}
-      />
-      {t('enhanced')}
-    </label>
-  </fieldset>
-);
-};
+  return <Segmented label={t('version')} value={mode} onChange={onChange}
+    options={[{ value: 'mine', label: t('mine') }, { value: 'enhanced', label: t('enhanced') }]} />;
+}
