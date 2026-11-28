@@ -88,10 +88,10 @@ describe('Privacy and data components', () => {
       expect(screen.getByRole('button', { name: 'Installer et redémarrer' })).toBeVisible();
     } finally { setLanguage('en'); }
   });
-  it('uses the globally defined ochre token without an inline color fallback', () => {
+  it('is an owed (ochre) banner styled by tokens, with no inline colour', () => {
     render(<FileVaultNotice state="off" />);
-    expect(screen.getByRole('status').getAttribute('style')).toContain('var(--ochre)');
-    expect(screen.getByRole('status').getAttribute('style')).not.toContain('#');
+    expect(screen.getByRole('status')).toHaveClass('banner-owed');
+    expect(screen.getByRole('status').getAttribute('style')).toBeNull();
   });
 
 });

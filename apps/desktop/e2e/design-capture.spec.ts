@@ -79,6 +79,14 @@ test.describe('design capture', () => {
     const ics = await icsServer();
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Interline' })).toBeVisible();
+    // X1: the three bundled families really load (a declared face that fails to load would still "check" true when unused).
+    const fonts = await page.evaluate(async () => {
+      const specs = ['14px "Inter Variable"', '17px "Source Serif 4 Variable"', '500 11px "JetBrains Mono"'];
+      await Promise.all(specs.map((spec) => document.fonts.load(spec)));
+      return { check: specs.map((spec) => document.fonts.check(spec)), loaded: [...document.fonts].filter((face) => face.status === 'loaded').map((face) => face.family.replaceAll('"', '')).sort() };
+    });
+    expect(fonts.check).toEqual([true, true, true]);
+    expect(fonts.loaded).toEqual(['Inter Variable', 'JetBrains Mono', 'Source Serif 4 Variable']);
 
     await step('home-empty-calendar', () => shot(page, '01-home-no-calendar', { narrowToo: true }));
     await step('home-today', async () => {
@@ -160,7 +168,7 @@ test.describe('design capture', () => {
       await page.keyboard.press('Escape');
     });
     await step('trash', async () => {
-      await click(page, 'Back to meetings');
+      await click(page, 'Home');
       await page.getByRole('button', { name: /^Delete / }).first().click();
       await page.getByRole('dialog').getByRole('button', { name: 'Move to trash' }).click();
       await click(page, 'Settings');
@@ -174,7 +182,7 @@ test.describe('design capture', () => {
     await step('empty-home', async () => {
       await page.getByRole('button', { name: /^Permanently delete / }).first().click();
       await page.getByRole('dialog').getByRole('button', { name: 'Delete permanently' }).click();
-      await click(page, 'Back to meetings');
+      await click(page, 'Home');
       await shot(page, '32-empty-no-meetings');
     });
     await ics.stop();

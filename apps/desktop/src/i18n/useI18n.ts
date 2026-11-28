@@ -6,6 +6,7 @@ export type Language = 'en' | 'fr';
 export type MessageKey = keyof typeof en;
 export const detectLanguage = (locale: string): Language => locale.toLowerCase().startsWith('fr') ? 'fr' : 'en';
 let language: Language = detectLanguage(navigator.language);
+document.documentElement.lang = language;
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 

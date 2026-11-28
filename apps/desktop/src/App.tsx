@@ -23,7 +23,9 @@ import { Onboarding } from './Onboarding';
 import { setLanguage, detectLanguage, useI18n, stateLabel } from './i18n/useI18n';
 import { DeleteConfirmation } from './settings/DeleteConfirmation';
 import { trayState } from './trayState';
-import { trapDialogFocus } from './dialogFocus';
+import { Banner } from './ui/Banner';
+import { Dialog } from './ui/Dialog';
+import { Shell } from './shell/Shell';
 
 const SLOW_START_MS = 1500;
 const ACTIVE_STATES = new Set(['starting', 'recording', 'degraded', 'processing']);
@@ -210,6 +212,7 @@ export function App() {
   }, []);
 
   const status = useMemo(() => barState(state), [state]);
+  const breadcrumb = view === 'settings' ? [t('settings')] : view === 'models' ? [t('home'), t('models')] : view === 'notes' ? [t('home'), t('notes')] : [t('home')];
   const busy = ACTIVE_STATES.has(state);
   const tray = trayState(state, banners);
   const lastTray = useRef<typeof tray>(undefined);
@@ -307,25 +310,29 @@ export function App() {
   };
 
   return (
-    <main>
-      <h1>Interline</h1>
+    <Shell
+      view={view}
+      destination={view === 'settings' ? 'settings' : 'home'}
+      breadcrumb={breadcrumb}
+      settingsDisabled={!client}
+      settingsRef={settingsButton}
+      onNavigate={(destination) => setView(destination === 'settings' ? 'settings' : 'live')}
+      onSearch={() => setPaletteOpen(true)}
+      actions={(
+        <>
+          <button type="button" className="btn-quiet" onClick={() => setView(view === 'models' ? 'live' : 'models')}>{t('models')}</button>
+          <p role="status">{stateLabel(status, t)}</p>
+          <Meters levels={levels} />
+          <button type="button" onClick={stop} disabled={!client || state !== 'recording'}>{t('stop')}</button>
+          <button type="button" className="btn-primary" onClick={record} disabled={!client || busy}>{t('record')}</button>
+        </>
+      )}>
       {!client && slowStart && <p>{t('starting_app')}</p>}
-      <div className={`recording-bar${status === 'recording' ? ' live' : ''}`}>
-        <button type="button" onClick={record} disabled={!client || busy}>{t('record')}</button>
-        <button type="button" onClick={stop} disabled={!client || state !== 'recording'}>{t('stop')}</button>
-        <button type="button" onClick={() => setView(view === 'models' ? 'live' : 'models')}>{t('models')}</button>
-        <button type="button" onClick={() => setPaletteOpen(true)}>{t('search')}</button>
-        <button ref={settingsButton} type="button" disabled={!client} onClick={() => {
-          if (view === 'settings') { setView('live'); settingsButton.current?.focus(); } else setView('settings');
-        }}>{t(view === 'settings' ? 'back_meetings' : 'settings')}</button>
-        <p role="status">{stateLabel(status, t)}</p>
-        <Meters levels={levels} />
-      </div>
-      {status === 'capture restarting' && <p role="alert">{t('capture_restarting')}</p>}
+      {status === 'capture restarting' && <Banner role="alert">{t('capture_restarting')}</Banner>}
       {(Object.entries(banners) as [PermissionKind, string][]).map(([kind, uri]) => (
         <PermissionBanner key={kind} kind={kind} settingsUri={uri} />
       ))}
-      {Boolean(error) && <p role="alert">{errorMessage(error)}</p>}
+      {Boolean(error) && <Banner tone="error" role="alert">{errorMessage(error)}</Banner>}
       {upcoming && client && (
         <p role="status" aria-label={t('upcoming_meeting')}>
           {upcoming.title} {t('starts_soon')}{' '}
@@ -403,20 +410,14 @@ export function App() {
             await startRecording(id);
           }} />
       )}
-    </main>
+    </Shell>
   );
 }
 
 function Shortcuts({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const previous = document.activeElement;
-    const element = dialog.current!;
-    element.showModal();
-    return () => { element.close(); if (previous instanceof HTMLElement && previous.isConnected) previous.focus(); };
-  }, []);
-  return <dialog ref={dialog} aria-modal="true" aria-label={t('shortcuts')} onKeyDown={trapDialogFocus} onCancel={(e) => { e.preventDefault(); onClose(); }}>
-    <h2>{t('shortcuts')}</h2><p>{t('shortcut_search')}</p><button type="button" onClick={onClose}>{t('dismiss')}</button>
-  </dialog>;
+  return <Dialog label={t('shortcuts')} onCancel={onClose}>
+    <h2>{t('shortcuts')}</h2><p>{t('shortcut_search')}</p>
+    <div className="dialog-actions"><button type="button" onClick={onClose}>{t('dismiss')}</button></div>
+  </Dialog>;
 }
