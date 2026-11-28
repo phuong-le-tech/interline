@@ -68,3 +68,6 @@ fixtures/**/*.caf
 .whisper/
 !services/core/app/src/main/resources/models/
 !services/core/app/src/main/resources/models/catalog.json
+
+# Test output
+.vitest/
