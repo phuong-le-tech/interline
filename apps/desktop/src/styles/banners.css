@@ -11,12 +11,12 @@
   color: var(--fg);
   background: var(--neutral-tint);
   border: 1px solid var(--outer-edge);
-  border-inline-start: 2px solid var(--muted);
+  border-inline-start: 1px solid var(--outer-edge);
   border-radius: var(--radius-surface);
 }
 .banner > p { margin: 0; }
-.banner-owed { background: var(--ochre-tint); border-color: var(--ochre-ring); border-inline-start-color: var(--ochre); }
-.banner-error, p[role='alert'] { background: var(--signal-tint); border-color: var(--signal-ring); border-inline-start-color: var(--signal); }
+.banner-owed { background: var(--ochre-tint); border-color: var(--ochre-ring); border-inline-start: 2px solid var(--ochre); }
+.banner-error, p[role='alert'] { background: var(--signal-tint); border-color: var(--signal-ring); border-inline-start: 2px solid var(--signal); }
 
 /* The quiet action inside a banner (Open System Settings): a link that looks like a quiet button. */
 .banner-action {

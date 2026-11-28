@@ -29,6 +29,7 @@ export function Onboarding(props: SettingsProps & { onComplete: () => void; chil
     finally { setBusy(false); }
   };
   const steps = 4;
+  const micAndSystemGranted = (['microphone', 'system_audio'] as const).every((kind) => system?.permissions?.[kind] === 'granted');
   return <main className="onboarding-window">
     {props.children}
     <section aria-label={t('welcome')} className="onboarding">
@@ -40,14 +41,14 @@ export function Onboarding(props: SettingsProps & { onComplete: () => void; chil
       {step === 1 && <>
         <Permissions client={props.client} system={system} onUpdate={setSystem} />
         <AudioTest {...props} />
-        <details><summary>{t('calendar')}</summary><CalendarSettings client={props.client} system={system} onUpdate={setSystem} /></details>
+        {system?.capabilities?.calendar && <details><summary>{t('calendar')}</summary><CalendarSettings client={props.client} system={system} onUpdate={setSystem} /></details>}
       </>}
       {step === 2 && <Models models={props.models} onDownload={props.onDownload} system={system} />}
       {step === 3 && <><p>{t('ai_optional')}</p>{configure && <Providers client={props.client} />}</>}
       {Boolean(error) && <p role="alert">{errorMessage(error)}</p>}
       <div className="onboarding-actions">
         {step > 0 && <button type="button" className="btn-quiet" disabled={busy} onClick={() => setStep(step - 1)}>{t('back')}</button>}
-        {step < 3 ? <button type="button" className="btn-primary" onClick={() => setStep(step + 1)}>{t(step === 0 || (step === 2 && props.models.some((model) => model.kind === 'stt' && model.state === 'installed')) ? 'continue' : 'continue_without')}</button> : <>
+        {step < 3 ? <button type="button" className="btn-primary" onClick={() => setStep(step + 1)}>{t(step === 0 || (step === 1 && micAndSystemGranted) || (step === 2 && props.models.some((model) => model.kind === 'stt' && model.state === 'installed')) ? 'continue' : 'continue_without')}</button> : <>
           {/* O4: Later and Configure carry the same weight; Finish (after Configure) is the one primary. */}
           <button type="button" className={configure ? 'btn-primary' : undefined} disabled={busy} onClick={() => { void complete(); }}>{t(configure ? 'finish' : 'later')}</button>
           {!configure && <button type="button" onClick={() => setConfigure(true)}>{t('configure')}</button>}

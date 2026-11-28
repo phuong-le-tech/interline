@@ -283,5 +283,6 @@ export const fr = {
   "live_chip": "en direct",
   "edited_mark": "modifié",
   "open_note": "Ouvrir la note",
-  "people_count": "{count} personnes"
+  "people_count": "{count} personnes",
+  "on_this_mac": "Sur ce Mac. Seulement."
 } satisfies Record<keyof typeof en, string>;

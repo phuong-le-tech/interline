@@ -1,11 +1,16 @@
 /* Brief (B1, D14): one quiet line when closed, a hairline card when open, machine lines in annotation ink. */
 .brief { margin: 0 0 var(--space-4); color: var(--muted); }
-.brief > summary { display: flex; align-items: center; cursor: pointer; font-family: var(--font-mono); font-size: var(--text-data); letter-spacing: 0.02em; list-style: none; }
+.brief > summary { display: flex; align-items: center; gap: var(--space-2); cursor: pointer; font-size: var(--text-label); font-weight: var(--weight-label); list-style: none; }
+.brief > summary::before { content: '\203A'; display: inline-block; width: 1ch; }
+.brief[open] > summary::before { transform: rotate(90deg); }
 .brief > summary::-webkit-details-marker { display: none; }
 .brief[open] { padding: var(--space-4) var(--space-5); color: var(--fg); background: var(--surface); border: 1px solid var(--outer-edge); border-radius: var(--radius-surface); }
 .brief[open] > summary { color: var(--muted); }
-.brief ul { margin: var(--space-3) 0; padding-inline-start: var(--space-5); }
-.brief li ul { margin: var(--space-1) 0; }
+.brief ul { list-style: none; margin: var(--space-3) 0; padding: 0; }
+.brief ul > li { padding-block: var(--space-2); border-bottom: 1px solid var(--separator); }
+.brief ul > li:last-child { border-bottom: 0; }
+.brief li ul { margin: var(--space-1) 0 0; color: var(--muted); }
+.brief li li { border-bottom: 0; padding-block: 0; }
 .brief-lines { margin: var(--space-3) 0; padding-inline-start: var(--space-4); border-inline-start: 2px solid var(--petrol-stroke); color: var(--annotation-ink); font-family: var(--font-serif); font-size: var(--text-note); line-height: var(--leading-note); }
 .brief-lines p { margin: 0 0 var(--space-2); max-width: none; }
 .brief .owner { color: var(--indigo); }

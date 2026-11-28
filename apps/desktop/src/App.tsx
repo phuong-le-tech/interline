@@ -356,7 +356,7 @@ export function App() {
       actions={(
         <>
           <button type="button" className="btn-quiet" onClick={() => setView(view === 'models' ? 'live' : 'models')}>{t('models')}</button>
-          <p role="status" key={status} className={`stamp motion-enter ${status === 'idle' ? '' : `chip chip-${stateTone(state)}`}`}>{stateLabel(status, t)}</p>
+          <p role="status" key={status} className={`stamp motion-enter chip ${status === 'idle' ? 'chip-neutral' : `chip-${stateTone(state)}`}`}>{stateLabel(status, t)}</p>
           {view !== 'live' && recordButton}
         </>
       )}>

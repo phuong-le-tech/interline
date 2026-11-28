@@ -22,6 +22,8 @@ interface ShellProps {
 /** Rail (184 / 152 / 64 px) + top bar + scroll area with a centred column. Navigation is a view switch, no router. */
 export function Shell({ destination, breadcrumb, settingsDisabled, settingsRef, onNavigate, onSearch, actions, view, children }: ShellProps) {
   const { t } = useI18n();
+  const glyph = modifierGlyph(detectPlatform(navigator));
+  const shortcut = `${glyph}${glyph.length > 1 ? ' ' : ''}K`;
   // The indicator slides only after a pointer activation: keyboard actions never animate.
   const [slide, setSlide] = useState(false);
   const go = (target: Destination) => (event: { detail: number }) => { setSlide(event.detail > 0); onNavigate(target); };
@@ -40,6 +42,7 @@ export function Shell({ destination, breadcrumb, settingsDisabled, settingsRef, 
           <button type="button" className="nav-button" aria-label={t('search')} onClick={onSearch}><Icon name="search" /><span>{t('search')}</span></button>
           {item('settings', t('settings'), 'settings', settingsRef, settingsDisabled)}
         </nav>
+        <p className="rail-lock"><Icon name="lock" />{t('on_this_mac')}</p>
       </aside>
       <div className="main-pane">
         <header className="topbar">
@@ -48,7 +51,7 @@ export function Shell({ destination, breadcrumb, settingsDisabled, settingsRef, 
           </nav>
           <div className="topbar-right">
             <button type="button" className="search-entry btn-quiet" aria-label={t('search_label')} onClick={onSearch}>
-              <Icon name="search" /><span>{t('search')}</span><kbd>{`${modifierGlyph(detectPlatform(navigator))}K`}</kbd>
+              <Icon name="search" /><span>{t('search')}</span><kbd>{shortcut}</kbd>
             </button>
             {actions}
           </div>

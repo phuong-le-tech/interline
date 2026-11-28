@@ -51,7 +51,7 @@ export const AiAddition: React.FC<Props> = ({ blockId, text, state, sources, onS
           <CitationChip key={s.segmentId} segmentId={s.segmentId} label={s.label} onSelect={onSelectSource} />
         ))}
       </p>
-      <span id={hintId} className="ai-hint mono">{t('ai_hint').replace('Mod', modifierGlyph(detectPlatform(navigator)))}</span>
+      <span id={hintId} className="ai-hint">{t('ai_hint').replace('Mod', modifierGlyph(detectPlatform(navigator)))}</span>
     </div>
   );
 };

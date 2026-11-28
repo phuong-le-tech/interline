@@ -23,12 +23,12 @@ export function Permissions({ client, system, onUpdate, calendar = false }: {
     {kinds.map((kind) => {
       const state = system?.permissions?.[kind] ?? 'unknown';
       return <section key={kind} aria-label={t(kind)}>
-        <p>{t(kind)}: <span role="status">{permissionLabel(state, t)}</span></p>
-        <button type="button" disabled={busy} onClick={() => {
+        <p className="permission-line">{t(kind)}: <span role="status" className={`chip ${state === 'granted' ? 'chip-petrol' : state === 'denied' || state === 'restricted' ? 'chip-signal' : 'chip-neutral'}`}>{permissionLabel(state, t)}</span></p>
+        {state !== 'granted' && <button type="button" disabled={busy} onClick={() => {
           setBusy(true); setError('');
           void client.requestPermission(kind).then((permissions) => { if (system) onUpdate({ ...system, permissions }); })
             .catch((e: unknown) => setError(e)).finally(() => setBusy(false));
-        }}>{t('request_permission', { name: t(kind) })}</button>
+        }}>{t('request_permission', { name: t(kind) })}</button>}
         {(state === 'denied' || state === 'restricted' || (kind === 'system_audio' && state === 'unknown')) && <PermissionBanner kind={kind} settingsUri={uri[kind]} />}
       </section>;
     })}

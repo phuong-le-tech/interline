@@ -281,5 +281,6 @@ export const en = {
   "live_chip": "live",
   "edited_mark": "edited",
   "open_note": "Open note",
-  "people_count": "{count} people"
+  "people_count": "{count} people",
+  "on_this_mac": "On this Mac. Only."
 } as const;

@@ -47,6 +47,8 @@
 @media (prefers-reduced-motion: reduce) {
   .peek li { animation: reduced-fade var(--dur-fade) linear both; }
 }
+/* While the dock is shown the feed gets room for the pill and an open peek, so nothing is covered. */
+.app-shell:has(+ .recorder-dock) .column { padding-bottom: 22rem; }
 @media (max-width: 760px) {
   .meters .meter-row > span { display: none; }
 }

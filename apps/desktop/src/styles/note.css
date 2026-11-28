@@ -9,7 +9,7 @@
 .notes-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding-bottom: var(--space-4); border-bottom: 1px solid var(--separator); }
 .paper-hint, .enhancing { color: var(--muted); }
 .promise { margin: 0 0 var(--space-2); color: var(--muted); }
-.legend { display: flex; gap: var(--space-4); margin: 0 0 var(--space-5); color: var(--muted); }
+.legend { display: flex; gap: var(--space-4); margin: 0 0 var(--space-5); color: var(--muted); font-size: var(--text-label); font-weight: var(--weight-label); }
 .legend span::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-inline-end: var(--space-2); background: var(--human-ink); }
 .legend .legend-ai::before { background: var(--petrol-stroke); }
 .section-label { margin: var(--space-6) 0 var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--separator); color: var(--muted); font-size: 13px; font-weight: 600; line-height: var(--leading-note); max-width: var(--note-column-max); }
@@ -21,9 +21,9 @@
 /* Machine ink: annotation ink + a 2 px petrol rule. Proposed only; accepted and edited return to the human ink. */
 .ai-addition { position: relative; margin: var(--space-4) auto 0; padding-inline-start: var(--space-4); border-inline-start: 2px solid var(--petrol-stroke); color: var(--annotation-ink); font-family: var(--font-serif); font-size: var(--text-note); font-weight: var(--weight-note); line-height: var(--leading-note); }
 .ai-addition p { margin: 0; max-width: none; }
-.ai-addition[data-ai-state='accepted'], .ai-addition[data-ai-state='edited'] { border-inline-start-color: transparent; color: var(--human-ink); }
+.ai-addition[data-ai-state='accepted'], .ai-addition[data-ai-state='edited'] { padding-inline-start: 0; border-inline-start: 0; color: var(--human-ink); }
 .edited-mark { margin-inline-start: var(--space-2); color: var(--muted); }
-.ai-hint { display: none; margin-top: var(--space-1); color: var(--muted); }
+.ai-hint { display: none; margin-top: var(--space-1); color: var(--muted); font-size: var(--text-label); font-weight: var(--weight-label); }
 .ai-addition:focus-visible .ai-hint, .ai-addition:focus-within .ai-hint { display: block; }
 .ai-addition:focus-visible { outline-offset: var(--space-1); }
 
@@ -39,7 +39,9 @@
 .transcript ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
 .transcript li { padding: var(--space-1) var(--space-2); border-radius: var(--radius-control); }
 .transcript li .mono { color: var(--muted); }
-.transcript li strong { color: var(--indigo); }
+.transcript li strong { color: var(--indigo); font-weight: var(--weight-label); }
+.segmented label { border: 1px solid transparent; }
+.segmented label:has(input:checked) { box-shadow: none; border-color: var(--outer-edge); }
 .other-points { margin-top: var(--space-4); }
 
 /* Two inks, staggered 0 / 45 / 95 / 150 ms: additions fade in on arrival (opacity only), never after a keyboard action. */

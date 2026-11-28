@@ -75,7 +75,7 @@ export function Palette({ client, onClose, onOpenMeeting, onOpenSettings }: Prop
         <ul id="search-results" role="listbox" aria-label={t('search_results')}>
           {rows.map((row, index) => (
             <li key={row.key} role="presentation">
-              {rows[index - 1]?.group !== row.group && <span className="palette-group mono">{groupLabel[row.group]}</span>}
+              {rows[index - 1]?.group !== row.group && <span className="palette-group">{groupLabel[row.group]}</span>}
               <div id={`search-result-${index}`} role="option" aria-selected={index === selected} tabIndex={-1} onClick={row.open}>
                 {row.label}
               </div>
@@ -83,7 +83,7 @@ export function Palette({ client, onClose, onOpenMeeting, onOpenSettings }: Prop
           ))}
         </ul>
         <div className="palette-foot">
-          <p className="palette-hints mono" aria-hidden="true">{t('palette_hints')}</p>
+          <p className="palette-hints" aria-hidden="true">{t('palette_hints')}</p>
           <button type="button" className="btn-quiet" onClick={onClose}>{t('dismiss')}</button>
         </div>
       </div>

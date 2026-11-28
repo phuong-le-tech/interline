@@ -85,10 +85,13 @@ export function Today({ client, onOpenMeeting, onOpenTrash, children }: { client
             <button type="button" className="btn-quiet" disabled={busy} onClick={() => void run(() => client.removeIcsSource())}>{t('disconnect')}</button>
           </p>
         ) : (
-          <form className="inline-form" onSubmit={(e) => { e.preventDefault(); void connect(); }}>
-            <input type="password" autoComplete="off" aria-label={t('calendar_address')} placeholder={t('calendar_address')} value={url} onChange={(e) => setUrl(e.target.value)} />
-            <button type="submit" disabled={busy || !url.trim()}>{t('connect_calendar')}</button>
-          </form>
+          <details className="feed-calendar">
+            <summary>{t('calendar')}</summary>
+            <form className="inline-form" onSubmit={(e) => { e.preventDefault(); void connect(); }}>
+              <input type="password" autoComplete="off" aria-label={t('calendar_address')} placeholder={t('calendar_address')} value={url} onChange={(e) => setUrl(e.target.value)} />
+              <button type="submit" disabled={busy || !url.trim()}>{t('connect_calendar')}</button>
+            </form>
+          </details>
         )}
         {onOpenTrash && <button type="button" className="btn-quiet trash-link" onClick={onOpenTrash}>{t('trash_link')}</button>}
       </div>

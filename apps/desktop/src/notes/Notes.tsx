@@ -194,7 +194,7 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
             <button type="button" onClick={enhance} disabled={!hasProvider || enhancing} aria-busy={enhancing}>
               {t('enhance')}
             </button>
-            {enhancing && <span className="mono enhancing">{t('enhancing')}</span>}
+            {enhancing && <span className="enhancing">{t('enhancing')}</span>}
             {!hasProvider && <span className="paper-hint">{t('configure_provider')}</span>}
           </div>
         </header>
@@ -202,7 +202,7 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
         {!coreAlive && <Banner role="status">{t('engine_restarting')}</Banner>}
         <div className="paper-body">
           <p className="promise">{t('promise_line')}</p>
-          <p className="legend mono" aria-hidden="true">
+          <p className="legend" aria-hidden="true">
             <span className="legend-mine">{t('legend_mine')}</span>
             <span className="legend-ai">{t('legend_ai')}</span>
           </p>

@@ -90,6 +90,7 @@ test.describe('design capture', () => {
 
     await step('home-empty-calendar', () => shot(page, '01-home-no-calendar', { narrowToo: true }));
     await step('home-today', async () => {
+      await page.getByText('Calendar', { exact: true }).first().click();
       await page.getByRole('textbox', { name: 'Calendar address' }).fill(ics.url);
       await click(page, /Connect calendar/i, false);
       await expect(page.getByRole('list', { name: /today/i }).getByRole('listitem').first()).toBeVisible();
@@ -147,6 +148,7 @@ test.describe('design capture', () => {
     await step('core-down', async () => {
       await a.killCore();
       await page.waitForTimeout(3_000);
+      await page.evaluate(() => document.querySelector('.scroll-area')?.scrollTo(0, 0));
       await shot(page, '13-error-core-unreachable');
       await a.restartCore();
     });
@@ -179,16 +181,19 @@ test.describe('design capture', () => {
       await shot(page, '31-delete-permanent-confirmation');
       await page.keyboard.press('Escape');
     });
-    await step('empty-home', async () => {
-      await page.getByRole('button', { name: /^Permanently delete / }).first().click();
-      await page.getByRole('dialog').getByRole('button', { name: 'Delete permanently' }).click();
-      await click(page, 'Home');
-      await shot(page, '32-empty-no-meetings');
-    });
     await ics.stop();
 
     // ---- Stack B: first run, consent dialog, recording
     await a.stop();
+    // A truly empty home: an existing user with nothing seeded.
+    const empty = await stacks();
+    await ready(empty);
+    await page.goto('/');
+    await step('empty-home', async () => {
+      await expect(page.getByText(/No meetings yet/)).toBeVisible();
+      await shot(page, '32-empty-no-meetings', { narrowToo: true });
+    });
+    await empty.stop();
     const b = await stacks({ model: false });
     await ready(b);
     await page.goto('/');

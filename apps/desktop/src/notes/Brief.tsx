@@ -82,7 +82,7 @@ export function Brief({ client, meetingId }: { client: CoreClient; meetingId: st
       <ul aria-label={t('related_meetings')}>
         {brief.related.map((r) => (
           <li key={r.meetingId} id={`brief-source-${r.meetingId}`} tabIndex={-1}>
-            {r.title} ({new Date(r.date).toLocaleDateString(language)})
+            {r.title} ({new Date(r.date).toLocaleDateString(language, { weekday: 'long', day: 'numeric', month: 'long' })})
             {r.notes.length > 0 && <ul>{r.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
           </li>
         ))}
