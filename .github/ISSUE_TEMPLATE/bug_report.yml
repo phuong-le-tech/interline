@@ -1,0 +1,61 @@
+name: Bug report
+description: Something does not work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Interline has no telemetry, so this form is the only way we learn about your setup. Read [TROUBLESHOOTING](https://github.com/phuong-le-tech/interline/blob/main/docs/TROUBLESHOOTING.md) and [PRIVACY](https://github.com/phuong-le-tech/interline/blob/main/PRIVACY.md) first.
+
+        **Do not paste API keys, meeting transcripts, notes, audio, or your calendar (ICS) URL.** Redact them from logs. For a security problem, use private vulnerability reporting instead (see SECURITY.md).
+  - type: input
+    id: app_version
+    attributes:
+      label: App version
+      description: The version of the app you run, or "from source" with the commit.
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: "for example 14.2 or 27.2.1"
+    validations:
+      required: true
+  - type: input
+    id: chip
+    attributes:
+      label: Chip
+      placeholder: "for example Apple M1, M4"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options: [Install script, DMG, From source, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log lines (optional, redacted)
+      render: text
