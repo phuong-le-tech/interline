@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { setLanguage } from '../i18n/useI18n';
 import { Retention } from './Retention';
 import { Trash } from './Trash';
 import { Privacy } from './Privacy';
@@ -75,7 +76,17 @@ describe('Privacy and data components', () => {
     unmount();
     render(<UpdateCheck check={async () => { throw new Error('offline'); }} install={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('offline');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Please try again.');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('offline');
+  });
+  it('renders the update flow in French', async () => {
+    setLanguage('fr');
+    try {
+      render(<UpdateCheck check={async () => '0.2.0'} install={vi.fn()} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Rechercher des mises à jour' }));
+      expect(await screen.findByText('La version 0.2.0 est disponible.')).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Installer et redémarrer' })).toBeVisible();
+    } finally { setLanguage('en'); }
   });
   it('uses the globally defined ochre token without an inline color fallback', () => {
     render(<FileVaultNotice state="off" />);
