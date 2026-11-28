@@ -33,7 +33,7 @@ export function Shell({ destination, breadcrumb, settingsDisabled, settingsRef, 
   return (
     <div className="app-shell">
       <aside className="rail">
-        <h1 className="brand">Interline</h1>
+        <h2 className="brand">Interline</h2>
         <nav aria-label={t('main_navigation')} style={{ '--nav-index': NAV_INDEX[destination] } as React.CSSProperties}>
           <span className={`rail-indicator${slide ? ' sliding' : ''}`} aria-hidden="true" />
           {item('home', t('home'), 'notes')}

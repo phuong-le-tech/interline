@@ -17,10 +17,12 @@ type Section = typeof sections[number];
 export type SettingsProps = { client: CoreClient; models: ModelView[]; onDownload: (id: string) => void;
   levels: Levels; active: boolean; onTestDisposed: (id: string) => void; onError: (error: unknown) => void; onChanged: () => void };
 
-export function Settings(props: SettingsProps) {
+export type SettingsSection = Section;
+
+export function Settings(props: SettingsProps & { initialSection?: Section }) {
   const { client } = props;
   const { t, language, errorMessage } = useI18n();
-  const [section, setSection] = useState<Section>('general');
+  const [section, setSection] = useState<Section>(props.initialSection ?? 'general');
   const [system, setSystem] = useState<SystemSettings>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -34,11 +36,11 @@ export function Settings(props: SettingsProps) {
     return () => { current = false; };
   }, [client, section]);
   return <section aria-label={t('settings')} className="settings-screen">
-    <h2>{t('settings')}</h2>
+    <h1>{t('settings')}</h1>
     <nav aria-label={t('settings')} className="settings-nav">{sections.map((name) => <button key={name} type="button" aria-current={section === name ? 'page' : undefined}
       onClick={() => { setSection(name); setMessage(''); setError(''); }}>{t(name)}</button>)}</nav>
     <div className="settings-content">
-      <h3 ref={heading} tabIndex={-1}>{t(section)}</h3>
+      <h2 ref={heading} tabIndex={-1}>{t(section)}</h2>
       {section === 'general' && <>
         <div className="setting-row"><label htmlFor={languageId}>{t('language')}</label><select id={languageId} value={language} disabled={busy} onChange={(event) => {
           const next = event.target.value as Language;

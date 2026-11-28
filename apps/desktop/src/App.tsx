@@ -21,7 +21,7 @@ import { Notes } from './notes/Notes';
 import { Palette } from './notes/Palette';
 import { Today } from './Today';
 import { Consent } from './Consent';
-import { Settings } from './settings/Settings';
+import { Settings, type SettingsSection } from './settings/Settings';
 import { Onboarding } from './Onboarding';
 import { setLanguage, detectLanguage, useI18n, stateLabel } from './i18n/useI18n';
 import { DeleteConfirmation } from './settings/DeleteConfirmation';
@@ -59,6 +59,7 @@ export function App() {
   const [state, setState] = useState('idle');
   const [error, setError] = useState<unknown>();
   const [view, setView] = useState<'live' | 'models' | 'notes' | 'settings'>('live');
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>();
   const [selectedMeetingId, setSelectedMeetingId] = useState<string>();
   const [highlightedSegmentId, setHighlightedSegmentId] = useState<number | undefined>();
   const [coreAlive, setCoreAlive] = useState(false);
@@ -321,11 +322,7 @@ export function App() {
     <button type="button" className="btn-primary" onClick={record} disabled={!client || busy}>{t('record')}</button>
   );
   const now = new Date();
-  const openTrash = () => {
-    setView('settings');
-    // Seam until Settings accepts an initial section (WP3): click its Storage tab once it has rendered.
-    requestAnimationFrame(() => [...document.querySelectorAll<HTMLButtonElement>('.settings-nav button')].find((b) => b.textContent === t('storage'))?.click());
-  };
+  const openTrash = () => { setSettingsSection('storage'); setView('settings'); };
 
   const bannerStack = (
     <div className="banner-stack">
@@ -354,7 +351,7 @@ export function App() {
       breadcrumb={breadcrumb}
       settingsDisabled={!client}
       settingsRef={settingsButton}
-      onNavigate={(destination) => setView(destination === 'settings' ? 'settings' : 'live')}
+      onNavigate={(destination) => { setSettingsSection(undefined); setView(destination === 'settings' ? 'settings' : 'live'); }}
       onSearch={() => setPaletteOpen(true)}
       actions={(
         <>
@@ -377,10 +374,10 @@ export function App() {
         </Banner>
       )}
       {view === 'settings' && client ? (
-        <Settings client={client} models={models} onDownload={(id) => { void download(id); }} levels={levels} active={busy}
+        <Settings initialSection={settingsSection} client={client} models={models} onDownload={(id) => { void download(id); }} levels={levels} active={busy}
           onTestDisposed={audioTestDisposed} onError={setError} onChanged={() => { void refreshMeetings(client); }} />
       ) : view === 'models' ? (
-        <Models models={models} onDownload={(id) => void download(id)} />
+        <Models page models={models} onDownload={(id) => void download(id)} />
       ) : view === 'notes' && selectedMeetingId ? (
         <Notes client={client!} meetingId={selectedMeetingId} coreAlive={coreAlive} highlightedSegmentId={highlightedSegmentId} meeting={meetings.find((m) => m.id === selectedMeetingId)} />
       ) : (
@@ -406,7 +403,7 @@ export function App() {
       }} />}
       {paletteOpen && client && (
         <Palette
-          onOpenSettings={() => { setView('settings'); setPaletteOpen(false); }}
+          onOpenSettings={() => { setSettingsSection(undefined); setView('settings'); setPaletteOpen(false); }}
           client={client}
           onClose={() => setPaletteOpen(false)}
           onOpenMeeting={(id: string, segmentId?: number) => {
