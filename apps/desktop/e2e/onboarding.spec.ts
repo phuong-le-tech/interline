@@ -41,7 +41,7 @@ test('fresh onboarding is keyboard usable, optional, and persisted with language
   await tabTo(page, 'Continue');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Permissions', exact: true })).toBeVisible();
-  await tabTo(page, 'Continue without');
+  await tabTo(page, 'Continue');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Transcription', exact: true })).toBeVisible();
   await tabTo(page, 'Continue without');
