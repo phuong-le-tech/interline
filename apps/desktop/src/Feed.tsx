@@ -63,16 +63,18 @@ function MeetingCard({ client, meeting, busy, onOpen, onDelete }: {
             {new Date(meeting.startedAt).toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' })}
           </time>
         )}
-        <span className="card-chips">
-          {minutes != null && <span className="chip-duration mono">{new Intl.NumberFormat(language, { style: 'unit', unit: 'minute', unitDisplay: 'narrow' }).format(minutes)}</span>}{' '}
-          <span className={`chip chip-${tone}`}>{stateLabel(meeting.status, t)}</span>
+        <span className="card-actions">
+          <button type="button" className="btn-quiet card-open" onClick={() => onOpen(meeting.id)} aria-label={t('open_notes')}>{t('notes')}</button>
+          <button type="button" className="btn-quiet" disabled={busy} aria-label={t('delete_named', { name: meeting.title || t('untitled') })} onClick={() => onDelete(meeting)}>{t('delete')}</button>
         </span>
-      </div>{' '}
-      <p className="card-title">{meeting.title || meeting.id.slice(0, 8)}</p>{' '}
-      {summary && <p className="card-summary">{summary}</p>}
-      <div className="card-actions">
-        <button type="button" className="btn-quiet" onClick={() => onOpen(meeting.id)} aria-label={t('open_notes')}>{t('notes')}</button>
-        <button type="button" className="btn-quiet" disabled={busy} aria-label={t('delete_named', { name: meeting.title || t('untitled') })} onClick={() => onDelete(meeting)}>{t('delete')}</button>
+        <span className={`chip chip-${tone}`}>{stateLabel(meeting.status, t)}</span>
+      </div>
+      <div className="card-copy">
+        <div className="card-text">
+          <p className="card-title">{meeting.title || meeting.id.slice(0, 8)}</p>
+          {summary && <p className="card-summary">{summary}</p>}
+        </div>
+        {minutes != null && <span className="chip-duration mono">{new Intl.NumberFormat(language, { style: 'unit', unit: 'minute', unitDisplay: 'narrow' }).format(minutes)}</span>}
       </div>
     </li>
   );

@@ -21,22 +21,29 @@ p.stamp:not(.chip) { color: var(--muted); }
 .today-events:empty { display: none; }
 
 .card { position: relative; padding: var(--space-5); background: var(--surface); border: 1px solid var(--outer-edge); border-radius: var(--radius-surface); overflow: hidden; }
-.card::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; width: 2px; background: var(--ochre); }
-.card[data-tone='petrol']::before { background: var(--petrol); }
-.card[data-tone='signal']::before { background: var(--signal); }
 .card:hover { border-color: var(--outer-edge-hover); }
 @media (prefers-reduced-motion: no-preference) {
   .card { transition: transform var(--dur-fade) var(--motion-out); }
   .card:hover { transform: translateY(-1px); }
 }
-.card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.card-head { display: flex; align-items: center; gap: var(--space-3); }
 .card-head .mono, .card-head time { color: var(--muted); letter-spacing: 0.06em; }
-.card-chips { margin-inline-start: auto; display: inline-flex; align-items: center; gap: var(--space-2); }
-.chip-duration { padding: 0 var(--space-2); color: var(--muted); border: 1px solid var(--border); border-radius: var(--radius-pill); letter-spacing: 0.02em; }
-.card-title { margin: var(--space-2) 0 var(--space-1); max-width: none; font-size: var(--text-card-title); font-weight: var(--weight-card-title); line-height: var(--leading-card-title); letter-spacing: var(--tracking-card-title); }
+.card-copy { display: flex; align-items: flex-end; gap: var(--space-5); margin-top: var(--space-2); }
+.card-text { position: relative; min-width: 0; flex: 1; padding-inline-start: var(--space-3); }
+.card-text::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: -1px; width: 2px; border-radius: var(--radius-pill); background: var(--ochre); }
+.card[data-tone='petrol'] .card-text::before { background: var(--petrol); }
+.card[data-tone='signal'] .card-text::before { background: var(--signal); }
+.chip-duration { flex-shrink: 0; padding: 0 var(--space-2); color: var(--muted); border: 1px solid var(--border); border-radius: var(--radius-pill); letter-spacing: 0.02em; }
+.card-title { margin: 0 0 var(--space-2); max-width: none; font-size: var(--text-card-title); font-weight: var(--weight-card-title); line-height: var(--leading-card-title); letter-spacing: var(--tracking-card-title); }
 .card-summary { margin: 0; max-width: none; color: var(--muted); line-height: 1.6; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.card-actions { display: flex; gap: var(--space-2); margin-top: var(--space-3); margin-inline-start: calc(var(--space-3) * -1); }
-.card-actions button { color: var(--muted); }
+/* The whole card opens the note (stretched Notes button); the actions appear on hover or focus, Delete stays above the stretch. */
+.card-head .chip { margin-inline-start: var(--space-3); }
+.card-actions { margin-inline-start: auto; display: inline-flex; gap: var(--space-1); opacity: 0; }
+.card:hover .card-actions, .card:focus-within .card-actions { opacity: 1; }
+.card-actions button { position: relative; z-index: 1; color: var(--muted); }
+.card-actions .card-open { position: static; }
+.card-open::after { content: ''; position: absolute; inset: 0; z-index: 0; cursor: pointer; }
+.card:has(.card-open:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 .feed-empty { margin: var(--space-6) 0; color: var(--muted); font-size: var(--text-card-title); line-height: var(--leading-card-title); max-width: 36ch; }
 .feed-quiet { margin: 0; color: var(--muted); }
