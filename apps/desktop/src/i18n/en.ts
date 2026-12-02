@@ -261,6 +261,7 @@ export const en = {
   "greeting_afternoon": "Good afternoon.",
   "greeting_evening": "Good evening.",
   "up_next": "Up next",
+  "your_meetings": "Your meetings",
   "empty_feed": "No meetings yet. Press Record when your next one starts.",
   "yesterday": "Yesterday",
   "new_note": "New note",

@@ -60,3 +60,8 @@ p.stamp:not(.chip) { color: var(--muted); }
 .topbar-right > button.btn-quiet { border-color: var(--border); }
 .rail-lock { display: flex; align-items: center; gap: var(--space-2); margin: auto 0 0; padding: 0 var(--space-2); color: var(--muted); font-size: var(--text-label); font-weight: var(--weight-label); }
 .permission-line { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-2) 0; }
+
+.next-meeting { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-5); padding: var(--space-3) var(--space-4); background: var(--ochre-tint); border: 1px solid var(--ochre-ring); border-radius: var(--radius-surface); }
+.next-meeting .icon, .next-label { color: var(--ochre-ink); }
+.meetings-head { margin: var(--space-5) 0 var(--space-3); color: var(--muted); }
+.meetings-head h2 { margin: 0; font-size: var(--text-label); font-weight: var(--weight-label); }

@@ -66,9 +66,9 @@ function MeetingCard({ client, meeting, busy, onOpen, onDelete }: {
         <span className="card-actions">
           <button type="button" className="btn-quiet card-open" onClick={() => onOpen(meeting.id)} aria-label={t('open_notes')}>{t('notes')}</button>
           <button type="button" className="btn-quiet" disabled={busy} aria-label={t('delete_named', { name: meeting.title || t('untitled') })} onClick={() => onDelete(meeting)}>{t('delete')}</button>
-        </span>
+        </span>{' '}
         <span className={`chip chip-${tone}`}>{stateLabel(meeting.status, t)}</span>
-      </div>
+      </div>{' '}
       <div className="card-copy">
         <div className="card-text">
           <p className="card-title">{meeting.title || meeting.id.slice(0, 8)}</p>

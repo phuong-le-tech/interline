@@ -263,6 +263,7 @@ export const fr = {
   "greeting_afternoon": "Bon après-midi.",
   "greeting_evening": "Bonsoir.",
   "up_next": "À suivre",
+  "your_meetings": "Vos réunions",
   "empty_feed": "Aucune réunion pour l’instant. Appuyez sur Enregistrer quand la prochaine commence.",
   "yesterday": "Hier",
   "new_note": "Nouvelle note",

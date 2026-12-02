@@ -55,9 +55,18 @@ export function Today({ client, onOpenMeeting, onOpenTrash, children }: { client
   const open = (action: () => Promise<{ id: string }>) =>
     run(async () => onOpenMeeting((await action()).id));
 
+  const next = events.find((e) => e.starts_at >= Date.now());
   return (
     <section aria-label={t('today')} className="today">
-      <h2 className="day-heading mono">{t('today')}</h2>
+      {next && (
+        <div className="next-meeting">
+          <Icon name="calendar" />
+          <span className="mono next-label">{t('up_next')} · {new Date(next.starts_at).toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' })}</span>
+          <span className="next-title">{next.title}</span>
+        </div>
+      )}
+      <div className="meetings-head"><h2>{t('your_meetings')}</h2></div>
+      <h3 className="day-heading mono">{t('today')}</h3>
       {Boolean(error) && <p role="alert">{errorMessage(error)}</p>}
       <ul aria-label={t('today_events')} className="today-events">
         {events.map((event) => (
