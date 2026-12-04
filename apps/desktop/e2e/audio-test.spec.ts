@@ -19,7 +19,7 @@ for (const exit of ['stop', 'close'] as const) {
     await expect.poll(async () => (await stack.api('GET', '/meetings')).json()).toEqual(before);
     await expect.poll(async () => (await stack.api('GET', '/trash')).json()).toEqual([]);
     expect(stack.query('SELECT id FROM meetings')).toEqual([{ id: stack.meetingId }]);
-    await page.getByRole('button', { name: 'Back to meetings', exact: true }).click();
+    await page.getByRole('button', { name: 'Home', exact: true }).click();
     await expect(page.getByRole('list', { name: 'Meetings', exact: true }).getByRole('listitem')).toHaveCount(1);
   });
 }

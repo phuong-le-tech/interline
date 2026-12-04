@@ -61,6 +61,9 @@ jobs:
       - name: Type check
         working-directory: apps/desktop
         run: pnpm typecheck
+      - name: Unit tests
+        working-directory: apps/desktop
+        run: pnpm test
       - name: Install Playwright Chromium
         working-directory: apps/desktop
         run: pnpm exec playwright install chromium

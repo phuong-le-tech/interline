@@ -1,6 +1,7 @@
 import { useI18n } from './i18n/useI18n';
 import { invoke } from '@tauri-apps/api/core';
 import { inTauri } from './coreClient';
+import { Banner } from './ui/Banner';
 import { isSettingsUri, type PermissionKind } from './liveState';
 
 export function PermissionBanner({ kind, settingsUri }: { kind: PermissionKind; settingsUri: string }) {
@@ -13,11 +14,11 @@ export function PermissionBanner({ kind, settingsUri }: { kind: PermissionKind; 
     }
   };
   return (
-    <div role="alert">
+    <Banner role="alert">
       <p>{t(`permission_${kind}`)}</p>
-      <a href={settingsUri} onClick={open}>
+      <a className="banner-action" href={settingsUri} onClick={open}>
         {t('open_system_settings')}
       </a>
-    </div>
+    </Banner>
   );
 }

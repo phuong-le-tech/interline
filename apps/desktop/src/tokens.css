@@ -1,0 +1,108 @@
+/* Design tokens (docs/DESIGN-SYSTEM.md). The only file besides fonts.css that may hold a colour literal or a font stack.
+   Dark mode: every colour a component reads is a semantic token below, so a dark set is a second block that
+   redefines these same names under :root[data-theme='dark']. None is shipped (D2) and there is no toggle. */
+:root {
+  color-scheme: light;
+
+  /* Neutrals */
+  --bg: #eff1f2;
+  --surface: #fafbfb;
+  --fg: #15181a;
+  --muted: #555e64;
+  --human-ink: #12161a;
+  --annotation-ink: #265e5a;
+  --border: rgba(21, 24, 26, 0.07);
+  --separator: rgba(21, 24, 26, 0.05);
+  --outer-edge: rgba(21, 24, 26, 0.1);
+  --outer-edge-hover: rgba(21, 24, 26, 0.18);
+  --scrim: rgba(21, 24, 26, 0.2);
+  --on-fill: var(--surface);
+
+  /* Four hues, one job each. Petrol: machine. Brick: live and destructive. Ochre: future and owed. Indigo: people. */
+  --petrol: #1f6f6b;
+  --petrol-stroke: #2c857e;
+  --tint: #e3efee;
+  --signal: #a6402f;
+  --ochre: #a87a2c;
+  --ochre-ink: #895d00;
+  --indigo: #3f5a8c;
+  --petrol-tint: rgba(31, 111, 107, 0.1);
+  --petrol-ring: rgba(31, 111, 107, 0.15);
+  --signal-tint: rgba(166, 64, 47, 0.1);
+  --signal-ring: rgba(166, 64, 47, 0.15);
+  --ochre-tint: rgba(168, 122, 44, 0.1);
+  --ochre-ring: rgba(168, 122, 44, 0.15);
+  --indigo-tint: rgba(63, 90, 140, 0.1);
+  --indigo-ring: rgba(63, 90, 140, 0.15);
+  --neutral-tint: rgba(21, 24, 26, 0.07);
+  --focus-ring: var(--petrol);
+
+  /* Fonts (files bundled in fonts.css) */
+  --font-ui: 'Inter Variable', system-ui, -apple-system, sans-serif;
+  --font-serif: 'Source Serif 4 Variable', 'Iowan Old Style', Palatino, Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Type scale: size / line height / weight */
+  --text-data: 11px;
+  --leading-data: 1.6;
+  --weight-data: 500;
+  --text-label: 12px;
+  --leading-label: 1.6;
+  --weight-label: 500;
+  --text-ui: 14px;
+  --leading-ui: 1.5;
+  --weight-ui: 450;
+  --text-card-title: 17px;
+  --leading-card-title: 1.4;
+  --weight-card-title: 550;
+  --tracking-card-title: -0.02em;
+  --text-note: 17px;
+  --leading-note: 1.6;
+  --weight-note: 400;
+  --text-page-title: 28px;
+  --leading-page-title: 1.25;
+  --weight-page-title: 500;
+  --tracking-page-title: -0.045em;
+
+  /* Space */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 28px;
+  --space-7: 32px;
+  --space-8: 40px;
+  --space-9: 48px;
+
+  /* Shape and depth */
+  --radius-control: 8px;
+  --radius-surface: 12px;
+  --radius-pill: 999px;
+  --elevation-soft: 0 1px 2px rgba(16, 20, 22, 0.06), 0 6px 16px -8px rgba(16, 20, 22, 0.12);
+
+  /* Motion: transform and opacity only */
+  --motion-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-spring: cubic-bezier(0.18, 0.85, 0.28, 1.08);
+  --dur-fade: 120ms;
+  --dur-control: 140ms;
+  --dur-enter: 220ms;
+  --dur-rail: 220ms;
+
+  /* Layout */
+  --rail-width: 184px;
+  --topbar-height: 64px;
+  --nav-item-height: 44px;
+  --nav-gap: 8px;
+  --column-max: 904px;
+  --note-column-max: 680px;
+  --column-pad: var(--space-8);
+}
+
+@media (max-width: 1100px) {
+  :root { --rail-width: 152px; --column-pad: var(--space-5); }
+}
+
+@media (max-width: 760px) {
+  :root { --rail-width: 64px; --column-pad: var(--space-4); }
+}

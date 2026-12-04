@@ -1,0 +1,18 @@
+/* Onboarding (D9): full window, no rail, one centred 560 px column, four dots, one primary per step. */
+.onboarding-window { min-height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 96px var(--space-4) var(--space-8); }
+.onboarding-window .banner-stack { width: min(560px, 100%); position: static; }
+.onboarding { width: min(560px, 100%); min-height: 30rem; }
+.steps { display: flex; gap: var(--space-2); list-style: none; margin: 0 0 var(--space-3); padding: 0; }
+.steps li { width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--border); }
+.steps li[data-state='done'] { background: var(--muted); }
+.steps li[data-state='current'] { background: var(--fg); }
+.step-count { margin: 0 0 var(--space-5); color: var(--muted); font-size: var(--text-label); font-weight: var(--weight-label); font-variant-numeric: tabular-nums; }
+.onboarding h1 { margin-bottom: var(--space-4); }
+.onboarding h1:focus { outline: none; }
+.onboarding > p { color: var(--muted); }
+.onboarding .promise p { color: var(--fg); }
+.onboarding-actions { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: var(--space-3); margin-top: var(--space-7); }
+.onboarding details { margin-top: var(--space-4); }
+.onboarding summary { display: flex; align-items: center; cursor: pointer; }
+/* O2: the step h1 already names the step; the Models heading stays for screen readers. */
+.onboarding .model-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }

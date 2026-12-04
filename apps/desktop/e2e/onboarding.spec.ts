@@ -41,7 +41,7 @@ test('fresh onboarding is keyboard usable, optional, and persisted with language
   await tabTo(page, 'Continue');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Permissions', exact: true })).toBeVisible();
-  await tabTo(page, 'Continue without');
+  await tabTo(page, 'Continue');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Transcription', exact: true })).toBeVisible();
   await tabTo(page, 'Continue without');
@@ -91,7 +91,7 @@ test('all settings sections are keyboard reachable and language changes home, no
   }
   await page.getByLabel('Language', { exact: true }).selectOption('fr');
   await expect(page.getByRole('heading', { name: 'Réglages', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Retour aux réunions', exact: true }).click();
+  await page.getByRole('button', { name: 'Accueil', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Aujourd’hui', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Nouvelle réunion', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Ouvrir les notes', exact: true }).click();

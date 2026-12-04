@@ -1,0 +1,24 @@
+/* Bundled fonts (SIL OFL 1.1, from @fontsource packages, checksums in the lockfile). No runtime network request.
+   Only the latin subset and only the axes the tokens use: Inter and Source Serif 4 variable wght, JetBrains Mono 500.
+   latin-ext is deliberately left out (about 140 KB); those glyphs fall back to the system stack in tokens.css. */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
+}
+@font-face {
+  font-family: 'Source Serif 4 Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 900;
+  src: url('../node_modules/@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2') format('woff2-variations');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url('../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2') format('woff2');
+}

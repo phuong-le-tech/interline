@@ -1,10 +1,12 @@
 import { useI18n } from '../i18n/useI18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CoreClient, type Block, type BlockPayload as ApiBlockPayload, type Provider } from '../coreClient';
+import { CoreClient, type Meeting, type Block, type BlockPayload as ApiBlockPayload, type Provider } from '../coreClient';
 import { openJournal, replay, submitEdit, type BlockPayload as JournalPayload, type Journal } from './journal';
 import { AiAddition } from './AiAddition';
 import { EnhancedToggle } from './EnhancedToggle';
 import { Brief } from './Brief';
+import { Icon } from '../ui/Icon';
+import { Banner } from '../ui/Banner';
 
 export type ViewMode = 'mine' | 'enhanced';
 
@@ -13,6 +15,8 @@ interface Props {
   meetingId: string;
   coreAlive: boolean;
   highlightedSegmentId?: number;
+  /** The meeting record, for the paper header. The page still works without it. */
+  meeting?: Meeting;
   onCoreDown?: () => void;
 }
 
@@ -30,8 +34,8 @@ function journalPayload(kind: string, position: string, content: string, plainTe
   return { kind, position, content, plainText, anchorMs };
 }
 
-export function Notes({ client, meetingId, coreAlive, highlightedSegmentId }: Props) {
-  const { t, errorMessage } = useI18n();
+export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meeting }: Props) {
+  const { t, errorMessage, language } = useI18n();
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [providers, setProviders] = useState<Provider[]>([]);
   const [mode, setMode] = useState<ViewMode>('enhanced');
@@ -155,70 +159,83 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId }: Pr
     return <p role="status">{t('loading_notes')}</p>;
   }
 
+  const started = meeting?.startedAt != null ? new Date(meeting.startedAt) : undefined;
+  const minutes = meeting?.startedAt != null && meeting.endedAt != null ? Math.max(1, Math.round((meeting.endedAt - meeting.startedAt) / MINUTE_MS)) : undefined;
+  const sourcesOf = (block: Block) => block.sources.map((id) => {
+    const seg = transcript.find((s) => s.id === id);
+    return { segmentId: id, label: seg ? `${seg.speaker} ${formatClock(seg.startMs)}` : `S${id}` };
+  });
+  const addition = (block: Block) => (
+    <AiAddition
+      key={block.id}
+      blockId={block.id}
+      text={block.plain_text}
+      state={(block.ai_state as 'proposed' | 'accepted' | 'edited') ?? 'proposed'}
+      sources={sourcesOf(block)}
+      onSelectSource={onSelectSource}
+      onAccept={() => acceptAddition(block.id)}
+      onDelete={() => deleteAddition(block.id)}
+    />
+  );
+
   return (
     <section className="notes-view">
       <Brief client={client} meetingId={meetingId} />
-      <div className="notes-toolbar">
-        <EnhancedToggle mode={mode} onChange={setMode} />
-        <button type="button" onClick={enhance} disabled={!hasProvider || enhancing}>
-          {t('enhance')}
-        </button>
-        {!hasProvider && <span>{t('configure_provider')}</span>}
-      </div>
-      {Boolean(error) && <p role="alert">{errorMessage(error)}</p>}
-      {!coreAlive && <p role="status">{t('engine_restarting')}</p>}
-      <UserEditor blocks={userBlocks} onChange={sendBlock} />
-      {mode === 'enhanced' && (
-        <>
-          {additions.map((block) => (
-            <AiAddition
-              key={block.id}
-              blockId={block.id}
-              text={block.plain_text}
-              state={(block.ai_state as 'proposed' | 'accepted' | 'edited') ?? 'proposed'}
-              sources={block.sources.map((id) => {
-                const seg = transcript.find((s) => s.id === id);
-                return { segmentId: id, label: seg ? `${seg.speaker} ${formatClock(seg.startMs)}` : `S${id}` };
-              })}
-              onSelectSource={onSelectSource}
-              onAccept={() => acceptAddition(block.id)}
-              onDelete={() => deleteAddition(block.id)}
-            />
-          ))}
-          {otherPoints.length > 0 && (
-            <div className="other-points">
-              <h3>{t('other_points')}</h3>
-              {otherPoints.map((block) => (
-                <AiAddition
-                  key={block.id}
-                  blockId={block.id}
-                  text={block.plain_text}
-                  state={(block.ai_state as 'proposed' | 'accepted' | 'edited') ?? 'proposed'}
-                  sources={block.sources.map((id) => {
-                    const seg = transcript.find((s) => s.id === id);
-                    return { segmentId: id, label: seg ? `${seg.speaker} ${formatClock(seg.startMs)}` : `S${id}` };
-                  })}
-                  onSelectSource={onSelectSource}
-                  onAccept={() => acceptAddition(block.id)}
-                  onDelete={() => deleteAddition(block.id)}
-                />
-              ))}
-            </div>
+      <article className="paper">
+        <header className="paper-head">
+          <p className="mono paper-meta">
+            {started && <time dateTime={started.toISOString()}>{started.toLocaleDateString(language, { weekday: 'long', day: 'numeric', month: 'long' })}</time>}
+            {started && <time dateTime={started.toISOString()}>{started.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' })}</time>}
+            {minutes != null && <span>{new Intl.NumberFormat(language, { style: 'unit', unit: 'minute', unitDisplay: 'narrow' }).format(minutes)}</span>}
+          </p>
+          <h1 className="paper-title">{meeting?.title || t('untitled')}</h1>
+          <div className="notes-toolbar">
+            <EnhancedToggle mode={mode} onChange={setMode} />
+            <button type="button" onClick={enhance} disabled={!hasProvider || enhancing} aria-busy={enhancing}>
+              {t('enhance')}
+            </button>
+            {enhancing && <span className="enhancing">{t('enhancing')}</span>}
+            {!hasProvider && <span className="paper-hint">{t('configure_provider')}</span>}
+          </div>
+        </header>
+        {Boolean(error) && <p role="alert">{errorMessage(error)}</p>}
+        {!coreAlive && <Banner role="status">{t('engine_restarting')}</Banner>}
+        <div className="paper-body">
+          <p className="promise">{t('promise_line')}</p>
+          <p className="legend" aria-hidden="true">
+            <span className="legend-mine">{t('legend_mine')}</span>
+            <span className="legend-ai">{t('legend_ai')}</span>
+          </p>
+          <p className="section-label">{t('my_notes')}</p>
+          <UserEditor blocks={userBlocks} onChange={sendBlock} />
+          {mode === 'enhanced' && (
+            <>
+              {additions.map(addition)}
+              {otherPoints.length > 0 && (
+                <div className="other-points">
+                  <p className="section-label">{t('other_points')}</p>
+                  {otherPoints.map(addition)}
+                </div>
+              )}
+            </>
           )}
-        </>
-      )}
-      <h2>{t('transcript')}</h2>
-      <ul aria-label={t('transcript')} ref={transcriptRef}>
-        {transcript.map((seg) => (
-          <li
-            key={seg.id}
-            data-segment-id={seg.id}
-            data-highlighted={highlightedSegment === seg.id}
-          >
-            <strong>{seg.speaker}</strong> {seg.text}
-          </li>
-        ))}
-      </ul>
+          <p className="saved" data-pending={!coreAlive}><Icon name="check" />{t('saved_on_mac')}</p>
+        </div>
+      </article>
+      <section className="transcript">
+        <h2 className="section-label">{t('transcript')}</h2>
+        <ul aria-label={t('transcript')} ref={transcriptRef}>
+          {transcript.map((seg) => (
+            <li
+              key={seg.id}
+              data-segment-id={seg.id}
+              data-highlighted={highlightedSegment === seg.id}
+            >
+              <span className="mono">{formatClock(seg.startMs)}</span> <strong>{seg.speaker}</strong> {seg.text}
+            </li>
+          ))}
+        </ul>
+      </section>
     </section>
   );
 }
@@ -254,6 +271,7 @@ function hex(nibbles: number, variant: boolean = false): string {
 }
 
 const SAVE_DEBOUNCE_MS = 300;
+const MINUTE_MS = 60_000;
 
 function UserEditor({ blocks, onChange }: UserEditorProps) {
   const { t } = useI18n();

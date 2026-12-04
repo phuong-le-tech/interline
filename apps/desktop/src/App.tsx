@@ -11,19 +11,24 @@ import {
   type PermissionKind,
   type LiveTranscript,
 } from './liveState';
-import { Meters, type Levels } from './Meters';
+import type { Levels } from './Meters';
+import { Recorder, TranscriptPeek } from './Recorder';
+import { MeetingFeed, greetingKey, stateTone } from './Feed';
+import { Icon } from './ui/Icon';
 import { Models } from './Models';
 import { PermissionBanner } from './PermissionBanner';
 import { Notes } from './notes/Notes';
 import { Palette } from './notes/Palette';
 import { Today } from './Today';
 import { Consent } from './Consent';
-import { Settings } from './settings/Settings';
+import { Settings, type SettingsSection } from './settings/Settings';
 import { Onboarding } from './Onboarding';
 import { setLanguage, detectLanguage, useI18n, stateLabel } from './i18n/useI18n';
 import { DeleteConfirmation } from './settings/DeleteConfirmation';
 import { trayState } from './trayState';
-import { trapDialogFocus } from './dialogFocus';
+import { Banner } from './ui/Banner';
+import { ShortcutsDialog } from './settings/Shortcuts';
+import { Shell } from './shell/Shell';
 
 const SLOW_START_MS = 1500;
 const ACTIVE_STATES = new Set(['starting', 'recording', 'degraded', 'processing']);
@@ -32,11 +37,15 @@ const MODEL_MISSING = 'model_missing';
 const SILENT_LEVELS: Levels = { mic: 0, system: 0 };
 
 const MAX_RECONNECT_BACKOFF_MS = 8000;
+/** The feed entrance plays on first load only (choreography), never when returning to it. */
+let feedEntered = false;
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
 export function App() {
-  const { t, errorMessage } = useI18n();
+  const { t, errorMessage, language } = useI18n();
+  const [feedEntrance] = useState(() => !feedEntered);
+  useEffect(() => { feedEntered = true; }, []);
   const translation = useRef(t);
   translation.current = t;
   const [preferences, setPreferences] = useState<UiPreferences>();
@@ -50,6 +59,7 @@ export function App() {
   const [state, setState] = useState('idle');
   const [error, setError] = useState<unknown>();
   const [view, setView] = useState<'live' | 'models' | 'notes' | 'settings'>('live');
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>();
   const [selectedMeetingId, setSelectedMeetingId] = useState<string>();
   const [highlightedSegmentId, setHighlightedSegmentId] = useState<number | undefined>();
   const [coreAlive, setCoreAlive] = useState(false);
@@ -210,6 +220,7 @@ export function App() {
   }, []);
 
   const status = useMemo(() => barState(state), [state]);
+  const breadcrumb = view === 'settings' ? [t('settings')] : view === 'models' ? [t('home'), t('models')] : view === 'notes' ? [t('home'), t('notes')] : [t('home')];
   const busy = ACTIVE_STATES.has(state);
   const tray = trayState(state, banners);
   const lastTray = useRef<typeof tray>(undefined);
@@ -306,70 +317,84 @@ export function App() {
     if (client) void refreshMeetings(client).catch(setError);
   };
 
-  return (
-    <main>
-      <h1>Interline</h1>
-      {!client && slowStart && <p>{t('starting_app')}</p>}
-      <div className={`recording-bar${status === 'recording' ? ' live' : ''}`}>
-        <button type="button" onClick={record} disabled={!client || busy}>{t('record')}</button>
-        <button type="button" onClick={stop} disabled={!client || state !== 'recording'}>{t('stop')}</button>
-        <button type="button" onClick={() => setView(view === 'models' ? 'live' : 'models')}>{t('models')}</button>
-        <button type="button" onClick={() => setPaletteOpen(true)}>{t('search')}</button>
-        <button ref={settingsButton} type="button" disabled={!client} onClick={() => {
-          if (view === 'settings') { setView('live'); settingsButton.current?.focus(); } else setView('settings');
-        }}>{t(view === 'settings' ? 'back_meetings' : 'settings')}</button>
-        <p role="status">{stateLabel(status, t)}</p>
-        <Meters levels={levels} />
-      </div>
-      {status === 'capture restarting' && <p role="alert">{t('capture_restarting')}</p>}
+  // The feed header owns the primary Record; on every other view it sits in the top bar. Never both (one control, one name).
+  const recordButton = (
+    <button type="button" className="btn-primary" onClick={record} disabled={!client || busy}>{t('record')}</button>
+  );
+  const now = new Date();
+  const openTrash = () => { setSettingsSection('storage'); setView('settings'); };
+
+  const bannerStack = (
+    <div className="banner-stack">
+      {status === 'capture restarting' && <Banner role="alert">{t('capture_restarting')}</Banner>}
       {(Object.entries(banners) as [PermissionKind, string][]).map(([kind, uri]) => (
         <PermissionBanner key={kind} kind={kind} settingsUri={uri} />
       ))}
-      {Boolean(error) && <p role="alert">{errorMessage(error)}</p>}
+      {Boolean(error) && <Banner tone="error" role="alert">{errorMessage(error)}</Banner>}
+    </div>
+  );
+
+  // D9: onboarding owns the whole window, with no rail or recorder controls behind it.
+  if (client && preferences && !preferences.onboarding_done) {
+    return (
+      <Onboarding client={client} models={models} onDownload={(id) => { void download(id); }} levels={levels} active={busy}
+        onTestDisposed={audioTestDisposed} onError={setError} onChanged={() => { void refreshMeetings(client); }}
+        onComplete={() => setPreferences({ ...preferences, onboarding_done: true })}>{bannerStack}</Onboarding>
+    );
+  }
+
+  return (
+    <>
+    <Shell
+      view={view}
+      destination={view === 'settings' ? 'settings' : 'home'}
+      breadcrumb={breadcrumb}
+      settingsDisabled={!client}
+      settingsRef={settingsButton}
+      onNavigate={(destination) => { setSettingsSection(undefined); setView(destination === 'settings' ? 'settings' : 'live'); }}
+      onSearch={() => setPaletteOpen(true)}
+      actions={(
+        <>
+          <button type="button" className="btn-quiet" onClick={() => setView(view === 'models' ? 'live' : 'models')}>{t('models')}</button>
+          <p role="status" key={status} className={`stamp motion-enter chip ${status === 'idle' ? 'chip-neutral' : `chip-${stateTone(state)}`}`}>{stateLabel(status, t)}</p>
+          {view !== 'live' && recordButton}
+        </>
+      )}>
+      {!client && slowStart && <p>{t('starting_app')}</p>}
+      {bannerStack}
       {upcoming && client && (
-        <p role="status" aria-label={t('upcoming_meeting')}>
-          {upcoming.title} {t('starts_soon')}{' '}
+        <Banner tone="owed" role="status">
+          <Icon name="calendar" />
+          <span className="mono">{t('up_next')}</span>
+          <span aria-label={t('upcoming_meeting')}>{upcoming.title} {t('starts_soon')}</span>
           <button type="button" onClick={() => {
             void client.meetingFromEvent(upcoming.eventId).then(({ id }) => { setUpcoming(undefined); void refreshMeetings(client); openMeetingNotes(id); }).catch((e: unknown) => setError(e));
-          }}>{t('take_notes')}</button>{' '}
-          <button type="button" onClick={() => setUpcoming(undefined)}>{t('dismiss')}</button>
-        </p>
+          }}>{t('take_notes')}</button>
+          <button type="button" className="btn-quiet" onClick={() => setUpcoming(undefined)}>{t('dismiss')}</button>
+        </Banner>
       )}
-      {client && preferences && !preferences.onboarding_done ? (
-        <Onboarding client={client} models={models} onDownload={(id) => { void download(id); }} levels={levels} active={busy}
-          onTestDisposed={audioTestDisposed} onError={setError} onChanged={() => { void refreshMeetings(client); }}
-          onComplete={() => setPreferences({ ...preferences, onboarding_done: true })} />
-      ) : view === 'settings' && client ? (
-        <Settings client={client} models={models} onDownload={(id) => { void download(id); }} levels={levels} active={busy}
+      {view === 'settings' && client ? (
+        <Settings initialSection={settingsSection} client={client} models={models} onDownload={(id) => { void download(id); }} levels={levels} active={busy}
           onTestDisposed={audioTestDisposed} onError={setError} onChanged={() => { void refreshMeetings(client); }} />
       ) : view === 'models' ? (
-        <Models models={models} onDownload={(id) => void download(id)} />
+        <Models page models={models} onDownload={(id) => void download(id)} />
       ) : view === 'notes' && selectedMeetingId ? (
-        <Notes client={client!} meetingId={selectedMeetingId} coreAlive={coreAlive} highlightedSegmentId={highlightedSegmentId} />
+        <Notes client={client!} meetingId={selectedMeetingId} coreAlive={coreAlive} highlightedSegmentId={highlightedSegmentId} meeting={meetings.find((m) => m.id === selectedMeetingId)} />
       ) : (
-        <>
-          <h2>{t('transcript')}</h2>
-          <ul aria-label={t('transcript')} aria-live="polite">
-            {transcript.rows.map((row) => (
-              <li key={row.key} aria-busy={!row.final} className={row.final ? undefined : 'partial'}>
-                <strong>{row.speaker}</strong> {row.text}
-              </li>
-            ))}
-          </ul>
-          {client && <Today client={client} onOpenMeeting={(id) => { void refreshMeetings(client); openMeetingNotes(id); }} />}
-          <h2>{t('meetings')}</h2>
-          <ul aria-label={t('meetings')}>
-            {meetings.map((meeting) => (
-              <li key={meeting.id}>
-                {meeting.title || meeting.id.slice(0, 8)} - {stateLabel(meeting.status, t)}{' '}
-                <button type="button" className="link" onClick={() => openMeetingNotes(meeting.id)} aria-label={t('open_notes')}>
-                  {t('notes')}
-                </button>{' '}
-                <button type="button" disabled={busy} aria-label={t('delete_named', { name: meeting.title || t('untitled') })} onClick={() => setDeleting(meeting)}>{t('delete')}</button>
-              </li>
-            ))}
-          </ul>
-        </>
+        <div className={`feed${feedEntrance ? ' motion-enter' : ''}`}>
+          <header className="feed-head">
+            <div>
+              <p className="mono feed-date">{now.toLocaleDateString(language, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+              <h1>{t(greetingKey(now.getHours()))}</h1>
+            </div>
+            {recordButton}
+          </header>
+          {client && (
+            <Today client={client} onOpenTrash={openTrash} onOpenMeeting={(id) => { void refreshMeetings(client); openMeetingNotes(id); }}>
+              <MeetingFeed client={client} meetings={meetings} busy={busy} onOpen={(id) => openMeetingNotes(id)} onDelete={setDeleting} />
+            </Today>
+          )}
+        </div>
       )}
       {deleting && client && <DeleteConfirmation title={deleting.title || t('untitled')} permanent={false} onCancel={() => setDeleting(undefined)} onConfirm={async () => {
         await client.deleteMeeting(deleting.id);
@@ -378,7 +403,7 @@ export function App() {
       }} />}
       {paletteOpen && client && (
         <Palette
-          onOpenSettings={() => { setView('settings'); setPaletteOpen(false); }}
+          onOpenSettings={() => { setSettingsSection(undefined); setView('settings'); setPaletteOpen(false); }}
           client={client}
           onClose={() => setPaletteOpen(false)}
           onOpenMeeting={(id: string, segmentId?: number) => {
@@ -389,7 +414,7 @@ export function App() {
           }}
         />
       )}
-      {shortcutsOpen && <Shortcuts onClose={() => setShortcutsOpen(false)} />}
+      {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {consentMeetingId !== undefined && client && (
         <Consent locale={document.documentElement.lang || navigator.language}
           onCancel={() => setConsentMeetingId(undefined)}
@@ -403,20 +428,13 @@ export function App() {
             await startRecording(id);
           }} />
       )}
-    </main>
+    </Shell>
+    {busy && (
+      <div className="recorder-dock">
+        <TranscriptPeek transcript={transcript} />
+        <Recorder levels={levels} canStop={!!client && state === 'recording'} onStop={() => void stop()} />
+      </div>
+    )}
+    </>
   );
-}
-
-function Shortcuts({ onClose }: { onClose: () => void }) {
-  const { t } = useI18n();
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const previous = document.activeElement;
-    const element = dialog.current!;
-    element.showModal();
-    return () => { element.close(); if (previous instanceof HTMLElement && previous.isConnected) previous.focus(); };
-  }, []);
-  return <dialog ref={dialog} aria-modal="true" aria-label={t('shortcuts')} onKeyDown={trapDialogFocus} onCancel={(e) => { e.preventDefault(); onClose(); }}>
-    <h2>{t('shortcuts')}</h2><p>{t('shortcut_search')}</p><button type="button" onClick={onClose}>{t('dismiss')}</button>
-  </dialog>;
 }

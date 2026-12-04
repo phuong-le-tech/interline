@@ -28,14 +28,15 @@ test('delete, trash, restore and erase; retention persists across a core restart
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await page.getByRole('button', { name: 'Privacy', exact: true }).click();
     await expect(page.getByRole('status').filter({ hasText: 'FileVault status is unknown.' })).toHaveCSS('border-inline-start-color', 'rgb(168, 122, 44)');
+    await page.getByRole('button', { name: 'Storage', exact: true }).click();
     await page.getByRole('button', { name: 'Restore Lifecycle meeting', exact: true }).click();
     await expect(page.getByText('Meeting restored.', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Back to meetings', exact: true }).click();
+    await page.getByRole('button', { name: 'Home', exact: true }).click();
     await remove.click();
     await confirmation.getByRole('button', { name: 'Move to trash', exact: true }).click();
     await expect(confirmation).toHaveCount(0);
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await page.getByRole('button', { name: 'Privacy', exact: true }).click();
+    await page.getByRole('button', { name: 'Storage', exact: true }).click();
     await page.getByRole('button', { name: 'Permanently delete Lifecycle meeting', exact: true }).click();
     await expect(confirmation).toContainText('cannot be undone');
     await confirmation.getByRole('button', { name: 'Delete permanently', exact: true }).click();
@@ -50,7 +51,7 @@ test('delete, trash, restore and erase; retention persists across a core restart
     expect(stack.viteReady, stack.diagnostics()).toBe(true);
     await page.goto('/');
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await page.getByRole('button', { name: 'Privacy', exact: true }).click();
+    await page.getByRole('button', { name: 'Storage', exact: true }).click();
     await expect(retention).toHaveValue('30d');
     await expect(page.getByRole('list', { name: 'Trashed meetings' }).getByRole('listitem')).toHaveCount(0);
   } finally {

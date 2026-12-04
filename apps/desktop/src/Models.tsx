@@ -14,7 +14,8 @@ function actionLabel(state: ModelState, t: ReturnType<typeof useI18n>['t']): str
   return state === 'partial' ? t('resume') : t('download');
 }
 
-export function Models({ models, onDownload, system }: { models: ModelView[]; onDownload: (id: string) => void; system?: SystemSettings }) {
+export function Models({ models, onDownload, system, page }: { models: ModelView[]; onDownload: (id: string) => void; system?: SystemSettings; /** The standalone Models view owns the page h1. */ page?: boolean }) {
+  const Heading = page ? 'h1' : 'h2';
   const { t, errorMessage } = useI18n();
   const speech = models.filter((model) => model.kind === 'stt').sort((a, b) => a.sizeBytes - b.sizeBytes);
   const ram = system?.ram_bytes;
@@ -22,15 +23,18 @@ export function Models({ models, onDownload, system }: { models: ModelView[]; on
   const smaller = speech[0];
   return (
     <section aria-label={t('models')}>
-      <h2>{t('models')}</h2>
+      <Heading className="model-title">{t('models')}</Heading>
       <p>{t('speech_local')}</p>
       <p>{ram && recommended ? t('ram_detected', { size: formatBytes(ram), name: recommended.name }) : t('ram_unknown')}</p>
       <p>{t('background_download')}</p>
-      <ul aria-label={t('model_catalog')}>
+      <ul aria-label={t('model_catalog')} className="model-list">
         {models.map((model) => (
           <li key={model.id}>
-            <strong>{model.name}</strong> <span>{formatBytes(model.sizeBytes)}</span> <span aria-live="polite">{t(`model_${model.state}`)}</span>
-            {recommended?.id === model.id && <span> - {t('model_recommended')}</span>}
+            <span className="model-meta">
+              <strong>{model.name}</strong> <span className="mono">{formatBytes(model.sizeBytes)}</span>
+              <span className={`chip${model.state === 'installed' ? ' chip-petrol' : model.state === 'failed' ? ' chip-signal' : ''}`} aria-live="polite">{t(`model_${model.state}`)}</span>
+              {recommended?.id === model.id && <span className="chip chip-petrol">{t('model_recommended')}</span>}
+            </span>
             {model.state === 'downloading' && (
               <div
                 role="progressbar"
