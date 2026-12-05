@@ -1,3 +1,5 @@
+import { listen } from '@tauri-apps/api/event';
+import { recordingControl } from './recordingControl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { CoreClient, inTauri, waitForEndpoint, type CoreEvent, type Meeting, type ModelView, type UiPreferences } from './coreClient';
@@ -278,6 +280,18 @@ export function App() {
       setError(e);
     }
   };
+
+  const shellControl = useRef((action: string) => { void action; });
+  shellControl.current = (action) => {
+    if (!preferences?.onboarding_done) return;
+    recordingControl(action, state, () => { void record(); }, () => { void stop(); });
+  };
+  useEffect(() => {
+    if (!inTauri()) return;
+    const unlisten = listen<string>('recording-control', ({ payload }) => shellControl.current(payload));
+    void unlisten.catch(setError);
+    return () => { void unlisten.then((dispose) => dispose()).catch(() => undefined); };
+  }, []);
 
   const download = async (id: string) => {
     if (!client) return;

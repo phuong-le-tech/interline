@@ -75,7 +75,7 @@ Shortcuts are shown for macOS; Ctrl replaces Cmd on Windows and Linux.
 4. Consent reminder (once per meeting, can be turned off per recurring participant).
 
 ### During
-1. Click "Record" or Cmd+Shift+R. Red indicator + timer.
+1. Click "Record", use Cmd+Shift+R, or choose Start recording in the menu bar. Each start uses the same consent reminder flow. The shortcut toggles recording; Stop recording in the menu bar stops capture. Requests during starting or processing are ignored. Red indicator + timer.
 2. The centre of the screen is the editor; nothing else moves. The live transcript is in a side panel, closed by default.
 3. The user types fragments ("budget Q1 ??", "Paul -> follow up legal"). Each block gets its time anchor.
 4. If the system stream has been silent for 10 s while the user speaks, a discreet banner: "I can't hear the other participants". Link to the likely cause.

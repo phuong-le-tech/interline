@@ -7,6 +7,7 @@ export function ShortcutList() {
   const { t } = useI18n();
   const mod = modifierGlyph(detectPlatform(navigator));
   const rows: [string[], string][] = [
+    [[`${mod}Shift+R`], `${t('record')} / ${t('stop')}`],
     [[`${mod}K`], t('shortcut_search')],
     [[`${mod}/`], t('shortcut_list')],
     [['Esc'], t('shortcut_close')],

@@ -9,7 +9,8 @@ mod process_registry;
 use std::sync::Mutex;
 use std::process::Command;
 use supervisor::{Core, Endpoint};
-use tauri::{AppHandle, Manager, RunEvent, State};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 #[cfg(target_os = "macos")]
 use tauri::{image::Image, menu::{Menu, MenuItem}, tray::TrayIconBuilder};
 use tauri_plugin_notification::{NotificationExt, PermissionState};
@@ -99,12 +100,14 @@ fn set_tray_state(app: AppHandle, state: String) -> Result<(), String> {
 #[cfg(target_os = "macos")]
 fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Open Interline", true, None::<&str>)?;
+    let start = MenuItem::with_id(app, "start", "Start recording", true, None::<&str>)?;
+    let stop = MenuItem::with_id(app, "stop", "Stop recording", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     TrayIconBuilder::with_id("state")
         .icon(tray_icon("idle"))
         .icon_as_template(true)
         .tooltip("Interline - IDLE")
-        .menu(&Menu::with_items(app, &[&open, &quit])?)
+        .menu(&Menu::with_items(app, &[&open, &start, &stop, &quit])?)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => {
                 if let Some(window) = app.get_webview_window("main") {
@@ -113,6 +116,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
                     }
                 }
             }
+            "start" | "stop" => request_recording(app, event.id.as_ref()),
             "quit" => app.exit(0),
             _ => {}
         })
@@ -120,8 +124,23 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+fn request_recording(app: &AppHandle, action: &str) {
+    if let Some(window) = app.get_webview_window("main") {
+        if let Err(error) = window.show().and_then(|_| window.set_focus()) {
+            eprintln!("cannot show recording controls: {error}");
+            return;
+        }
+        if let Err(error) = app.emit("recording-control", action) {
+            eprintln!("cannot request recording: {error}");
+        }
+    }
+}
+
 fn main() {
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(|app, _, event| {
+            if event.state() == ShortcutState::Pressed { request_recording(app, "toggle"); }
+        }).build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(CoreState(Mutex::new(Err("core is starting".to_string()))))
@@ -136,6 +155,7 @@ fn main() {
             }
         })
         .setup(|app| {
+            app.global_shortcut().register("CommandOrControl+Shift+R")?;
             #[cfg(target_os = "macos")]
             setup_tray(app)?;
             let data_dir = app.path().app_data_dir()?;
