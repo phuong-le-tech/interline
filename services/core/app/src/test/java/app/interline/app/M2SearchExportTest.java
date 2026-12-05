@@ -72,6 +72,32 @@ class M2SearchExportTest {
         assertThat(call(port, "PATCH", path + "/segments/1002", "{\"text\":\" \"}").status()).isEqualTo(400);
     }
 
+    @Test void speakerRenameAndRepeatedCorrectionPreserveOriginal() throws Exception {
+        String path = "/meetings/" + golden.meetingId();
+        ok(call(port, "PATCH", path + "/segments/1002/speaker", "{\"label\":\"Alice\"}"), "rename");
+        assertThat(call(port, "GET", path + "/transcript", null).body()).contains("Alice");
+        String original;
+        try (var connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + data.resolve("db.sqlite"));
+             var statement = connection.createStatement()) {
+            var before = statement.executeQuery("SELECT text FROM transcript_segments WHERE id=1002");
+            assertThat(before.next()).isTrue();
+            original = before.getString(1);
+            before.close();
+            ok(call(port, "PATCH", path + "/segments/1002", "{\"text\":\"Firstcorrection\"}"), "correct");
+            ok(call(port, "PATCH", path + "/segments/1002", "{\"text\":\"Secondcorrection\"}"), "correct again");
+            var after = statement.executeQuery("SELECT original_text FROM transcript_segments WHERE id=1002");
+            assertThat(after.next()).isTrue();
+            assertThat(after.getString(1)).isEqualTo(original);
+        }
+        assertThat(ids(results("Firstcorrection"), "segment")).isEmpty();
+        assertThat(context.getBean(app.interline.persistence.AiStore.class).segments(golden.meetingId()))
+                .anySatisfy(segment -> {
+                    assertThat(segment.id()).isEqualTo(1002);
+                    assertThat(segment.text()).isEqualTo("Secondcorrection");
+                    assertThat(segment.speaker()).isEqualTo("Alice");
+                });
+    }
+
     @Test void AC17_search_noMatchGivesAnEmptyResultList() {
         assertThat(results("zzzabsentzzz")).isEmpty();
     }

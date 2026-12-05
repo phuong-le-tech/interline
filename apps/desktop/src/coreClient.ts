@@ -152,7 +152,7 @@ export class CoreClient {
 
   private url(path: string): string {
     const allowed =
-        /^\/(recording\/(start|stop)|settings\/(consent|retention|ui|system|permissions\/(microphone|system_audio|calendar))|privacy|trash(\/[A-Za-z0-9%._~-]+)?|meetings|meetings\/[A-Za-z0-9%._~-]+|meetings\/[A-Za-z0-9%-._~]+\/(restore|consent-ack|transcript|blocks|blocks\/[A-Za-z0-9%-._~]+|blocks\/[A-Za-z0-9%-._~]+\/accept|enhance|enhance\/undo|followup-email|actions|actions\/[A-Za-z0-9%._~-]+|ai-runs|export(\?format=markdown&transcript=(true|false))?|brief|brief\/ai)|calendar\/(ics-source|sync|events(\?.*)?|events\/[A-Za-z0-9%-._~]+\/meeting)|search(\?.*)?|templates|providers(\/[A-Za-z0-9%-._~]+(\/(key|test))?)?|models(\/[A-Za-z0-9%._~-]+\/download)?|events)$/;
+        /^\/(recording\/(start|stop)|settings\/(consent|retention|ui|system|permissions\/(microphone|system_audio|calendar))|privacy|trash(\/[A-Za-z0-9%._~-]+)?|meetings|meetings\/[A-Za-z0-9%._~-]+|meetings\/[A-Za-z0-9%-._~]+\/(restore|consent-ack|transcript|segments\/[0-9]+(\/speaker)?|blocks|blocks\/[A-Za-z0-9%-._~]+|blocks\/[A-Za-z0-9%-._~]+\/accept|enhance|enhance\/undo|followup-email|actions|actions\/[A-Za-z0-9%._~-]+|ai-runs|export(\?format=markdown&transcript=(true|false))?|brief|brief\/ai)|calendar\/(ics-source|sync|events(\?.*)?|events\/[A-Za-z0-9%-._~]+\/meeting)|search(\?.*)?|templates|providers(\/[A-Za-z0-9%-._~]+(\/(key|test))?)?|models(\/[A-Za-z0-9%._~-]+\/download)?|events)$/;
     if (!allowed.test(path)) {
       throw new Error(`invalid API path: ${path}`);
     }
@@ -229,6 +229,14 @@ export class CoreClient {
 
   meetings(): Promise<Meeting[]> {
     return this.json('/meetings');
+  }
+
+  async correctSegment(meetingId: string, id: number, text: string): Promise<void> {
+    await this.empty(`/meetings/${encodeURIComponent(meetingId)}/segments/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+  }
+
+  async renameSpeaker(meetingId: string, id: number, label: string): Promise<void> {
+    await this.empty(`/meetings/${encodeURIComponent(meetingId)}/segments/${id}/speaker`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label }) });
   }
 
   transcript(meetingId: string): Promise<{ id: number; stream: string; seg: string; speaker: string; startMs: number; endMs: number; text: string; suppressed?: boolean }[]> {

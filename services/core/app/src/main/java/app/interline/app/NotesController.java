@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -98,6 +99,24 @@ class NotesController {
         }
         return Map.of("id", blockId, "ai_state", notes.blocks(meetingId).stream()
                 .filter(b -> b.id().equals(blockId)).findFirst().orElseThrow().aiState());
+    }
+
+    @PatchMapping("/meetings/{meetingId}/segments/{segmentId}")
+    ResponseEntity<Void> correctSegment(@PathVariable("meetingId") String meetingId,
+            @PathVariable("segmentId") long segmentId, @RequestBody Map<String, Object> request) {
+        requireMeeting(meetingId);
+        if (!ai.correctSegment(meetingId, segmentId, new JsonBody(request).requiredText("text")))
+            throw ApiProblems.notFound("segment");
+        return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/meetings/{meetingId}/segments/{segmentId}/speaker")
+    ResponseEntity<Void> renameSpeaker(@PathVariable("meetingId") String meetingId,
+            @PathVariable("segmentId") long segmentId, @RequestBody Map<String, Object> request) {
+        requireMeeting(meetingId);
+        if (!ai.renameSpeaker(meetingId, segmentId, new JsonBody(request).requiredText("label")))
+            throw ApiProblems.notFound("speaker");
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/search")

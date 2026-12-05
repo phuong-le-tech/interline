@@ -1,6 +1,8 @@
 import type { en } from './en';
 
 export const fr = {
+  "edit_segment": "Modifier le segment",
+  "rename_speaker": "Renommer la personne",
   "accept_addition": "Accepter",
   "note_template": "Modèle",
   "default_template": "Modèle par défaut",

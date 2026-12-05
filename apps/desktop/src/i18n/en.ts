@@ -1,4 +1,6 @@
 export const en = {
+  "edit_segment": "Edit segment",
+  "rename_speaker": "Rename speaker",
   "accept_addition": "Accept",
   "note_template": "Template",
   "default_template": "Default template",
