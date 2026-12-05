@@ -94,6 +94,11 @@ public final class AiStore {
                         rs.getString(5), nullableInt(rs, 6), nullableInt(rs, 7), rs.getString(8), nullableDouble(rs, 9))).list());
     }
 
+    public boolean updateActionStatus(String meetingId, String actionId, String status) {
+        return database.write(db -> db.sql("UPDATE action_items SET status = ? WHERE meeting_id = ? AND id = ?")
+                .params(status, meetingId, actionId).update() == 1);
+    }
+
     public List<ActionRow> actions(String meetingId) {
         return database.read(db -> db.sql("SELECT id, text, owner_label, due_date, status, source_segment_id FROM action_items "
                         + "WHERE meeting_id = ? ORDER BY created_at, rowid").param(meetingId)

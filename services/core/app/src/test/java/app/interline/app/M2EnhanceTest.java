@@ -58,6 +58,9 @@ class M2EnhanceTest {
         String id = ok(call(port, "GET", path, null), "actions").json().get(0).path("id").asText();
         assertThat(call(port, "PATCH", path + "/" + id, Map.of("status", "invalid")).status()).isEqualTo(400);
         assertThat(call(port, "PATCH", path + "/missing", Map.of("status", "done")).status()).isEqualTo(404);
+        seedMeeting(data, golden(2));
+        assertThat(call(port, "PATCH", "/meetings/" + golden(2).meetingId() + "/actions/" + id,
+                Map.of("status", "done")).status()).isEqualTo(404);
         for (String status : List.of("done", "dismissed", "open")) {
             ok(call(port, "PATCH", path + "/" + id, Map.of("status", status)), "update action");
             assertThat(ok(call(port, "GET", path, null), "actions").json().get(0).path("status").asText()).isEqualTo(status);
