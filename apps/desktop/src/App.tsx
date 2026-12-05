@@ -100,8 +100,11 @@ export function App() {
     return () => { alive = false; };
   }, [client]);
 
+  const meetingRefresh = useRef(0);
   const refreshMeetings = useCallback(async (core: CoreClient) => {
-    setMeetings(await core.meetings());
+    const request = ++meetingRefresh.current;
+    const fresh = await core.meetings();
+    if (request === meetingRefresh.current) setMeetings(fresh);
   }, []);
 
   useEffect(() => {
@@ -112,6 +115,7 @@ export function App() {
       const data = event.data;
       switch (event.name) {
         case 'recording.state':
+          setMeetings((current) => current.map((meeting) => meeting.id === data.meetingId ? { ...meeting, status: text(data.state) } : meeting));
           recordingMeeting.current = text(data.meetingId);
           setState(text(data.state));
           if (data.state !== 'recording' && data.state !== 'degraded') setLevels(SILENT_LEVELS);

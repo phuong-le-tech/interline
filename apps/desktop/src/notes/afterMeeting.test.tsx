@@ -67,7 +67,7 @@ it('edits only the addition and copies a cited follow-up draft on explicit reque
   const writeText = vi.fn().mockResolvedValue(undefined);
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
   render(<Notes client={client as unknown as CoreClient} meetingId="m1" coreAlive />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Edit: Addition', exact: true }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit: Addition' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'AI addition' }), { target: { value: 'Edited addition' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(client.putBlock).toHaveBeenCalledWith('m1', 'ai1', expect.objectContaining({ plain_text: 'Edited addition' }), 2));
@@ -87,5 +87,5 @@ it.each([['en', 'Dismiss'], ['fr', 'Fermer']] as const)('names action dismissal 
     actions: async () => [{ id: 'a1', text: 'Send report', status: 'open' }, { id: 'a2', text: 'Review budget', status: 'open' }],
     brief: async () => { throw new Error(); } };
   render(<Notes client={client as unknown as CoreClient} meetingId="m1" coreAlive />);
-  for (const text of ['Send report', 'Review budget']) expect(await screen.findByRole('button', { name: `${dismiss}${locale === 'fr' ? ' : ' : ': '}${text}`, exact: true })).toBeVisible();
+  for (const text of ['Send report', 'Review budget']) expect(await screen.findByRole('button', { name: `${dismiss}${locale === 'fr' ? ' : ' : ': '}${text}` })).toBeVisible();
 });

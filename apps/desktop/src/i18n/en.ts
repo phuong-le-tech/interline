@@ -1,4 +1,9 @@
 export const en = {
+  "edit_addition_named": "Edit: {text}",
+  "accept_addition_named": "Accept: {text}",
+  "delete_addition_named": "Delete: {text}",
+  "dismiss_action_named": "Dismiss: {text}",
+
   "accept_addition": "Accept",
   "note_template": "Template",
   "default_template": "Default template",

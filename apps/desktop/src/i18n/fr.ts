@@ -1,6 +1,11 @@
 import type { en } from './en';
 
 export const fr = {
+  "edit_addition_named": "Modifier : {text}",
+  "accept_addition_named": "Accepter : {text}",
+  "delete_addition_named": "Supprimer : {text}",
+  "dismiss_action_named": "Fermer : {text}",
+
   "accept_addition": "Accepter",
   "note_template": "Modèle",
   "default_template": "Modèle par défaut",

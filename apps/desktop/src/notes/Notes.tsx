@@ -262,7 +262,7 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
               <label><input type="checkbox" disabled={busy} checked={action.status === 'done'} onChange={(e) => void changeAction(action.id, e.target.checked ? 'done' : 'open')} />{action.text}</label>
               {action.owner && <span> {action.owner}</span>}{action.due_date && <time> {action.due_date}</time>}
               <span> {t(action.status === 'dismissed' ? 'action_dismissed' : action.status === 'done' ? 'action_done' : 'action_open')}</span>
-              {action.status !== 'dismissed' && <button type="button" disabled={busy} onClick={() => void changeAction(action.id, 'dismissed')}>{t('dismiss')}</button>}
+              {action.status !== 'dismissed' && <button type="button" disabled={busy} aria-label={t('dismiss_action_named', { text: action.text })} onClick={() => void changeAction(action.id, 'dismissed')}>{t('dismiss')}</button>}
               {action.source_segment_id != null && <CitationChip segmentId={action.source_segment_id} label={`S${action.source_segment_id}`} onSelect={onSelectSource} />}
             </li>)}</ul>
           </section>}

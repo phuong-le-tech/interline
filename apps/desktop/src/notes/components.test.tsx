@@ -92,6 +92,6 @@ it.each([
   setLanguage(locale);
   for (const [id, text] of [['one', 'First addition'], ['two', 'Second addition']]) {
     render(<AiAddition blockId={id} text={text} state="proposed" sources={[]} onSelectSource={() => undefined} onEdit={() => undefined} onAccept={() => undefined} onDelete={() => undefined} />);
-    for (const verb of [edit, accept, remove]) expect(screen.getByRole('button', { name: `${verb}${locale === 'fr' ? ' : ' : ': '}${text}`, exact: true })).toBeVisible();
+    for (const verb of [edit, accept, remove]) expect(screen.getByRole('button', { name: `${verb}${locale === 'fr' ? ' : ' : ': '}${text}` })).toBeVisible();
   }
 });
