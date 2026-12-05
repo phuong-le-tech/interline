@@ -10,6 +10,33 @@ import static org.assertj.core.api.Assertions.assertThat;
 class M4UiSettingsTest {
     @TempDir Path data;
 
+    @Test void automaticEnhancementPrivacyTracksPreferenceAndDefaultProvider() {
+        try (var context = boot(data); var stub = new FakeOpenAi()) {
+            int port = port(context);
+            assertAutoPrivacy(port, "off", null);
+            ok(call(port, "PUT", "/settings/ui", Map.of("auto_enhance", true)), "enable");
+            assertAutoPrivacy(port, "on", null);
+            String providerId = provider(port, stub, Map.of("is_default", true));
+            assertAutoPrivacy(port, "on", "127.0.0.1");
+            var entries = call(port, "GET", "/privacy", null).json();
+            for (var entry : entries) if (entry.path("id").asText().equals("llm:" + providerId))
+                assertThat(entry.path("when").asText()).contains("automatic enhancement");
+            ok(call(port, "PUT", "/settings/ui", Map.of("auto_enhance", false)), "disable");
+            assertAutoPrivacy(port, "off", "127.0.0.1");
+            call(port, "DELETE", "/providers/" + providerId, null);
+            assertAutoPrivacy(port, "off", null);
+        }
+    }
+
+    private static void assertAutoPrivacy(int port, String state, String host) {
+        var entries = call(port, "GET", "/privacy", null).json();
+        var matches = new java.util.ArrayList<com.fasterxml.jackson.databind.JsonNode>();
+        entries.forEach(entry -> { if (entry.path("id").asText().equals("auto_enhance")) matches.add(entry); });
+        assertThat(matches).hasSize(1);
+        assertThat(matches.getFirst().path("state").asText()).isEqualTo(state);
+        assertThat(matches.getFirst().path("destinationHost").asText(null)).isEqualTo(host);
+    }
+
     @Test void recordingPreferencesAreOptInValidatedAndPersistent() throws Exception {
         try (var context = boot(data)) {
             int port = port(context);
