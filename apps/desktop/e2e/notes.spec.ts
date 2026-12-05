@@ -97,7 +97,7 @@ test('AC7_formatMessage - invalid model output shows the format message and leav
     const editor = await openNotes(page, stack);
     const before = await editor.innerText();
 
-    await page.getByRole('button', { name: 'Enhance' }).click();
+    await page.getByRole('button', { name: 'Enhance', exact: true }).click();
 
     await expect(page.getByRole('alert').filter({ hasText: 'The model did not respect the format' })).toBeVisible();
     expect(await editor.innerText()).toBe(before);
@@ -110,7 +110,7 @@ test('AC11_enhanceDisabled - without a provider Enhance is disabled and says Con
   await withStack(stacks, { notes: true }, async (stack) => {
     await openNotes(page, stack);
 
-    await expect(page.getByRole('button', { name: 'Enhance' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Enhance', exact: true })).toBeDisabled();
     await expect(page.getByText('Configure a provider')).toBeVisible();
     expect(stack.model!.requests).toHaveLength(0);
   });
