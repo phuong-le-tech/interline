@@ -88,6 +88,7 @@ final class Agent {
         switch message.type {
         case "session.start": startSession(message)
         case "session.stop": stopSession(message)
+        case "session.pause", "session.resume": pauseOrResume(message)
         case "audio.ack": acknowledge(message)
         case "transcribe.file": importFile(message)
         case "permission.status", "permission.request": answerPermissions(message)
@@ -139,6 +140,28 @@ final class Agent {
         session = nil
         transport.send(.response(to: message, type: "session.stopped", [
             "session_id": id, "final_seq": ["mic": last[0], "system": last[1]]]))
+    }
+
+    private func pauseOrResume(_ message: ControlMessage) {
+        let id = message.body["session_id"] as? String ?? ""
+        guard message.id != nil, let running = session, running.request.id == id else {
+            transport.send(.response(to: message, type: "error", errorBody("invalid_request", "warn", "No such session", id)))
+            return
+        }
+        do {
+            if message.type == "session.pause" {
+                let atMS = try running.pause()
+                transport.send(.response(to: message, type: "session.paused", ["session_id": id, "at_ms": atMS]))
+            } else {
+                try running.resume { atMS in
+                    transport.send(.response(to: message, type: "session.resumed", ["session_id": id, "at_ms": atMS]))
+                }
+            }
+        } catch {
+            _ = running.stop()
+            session = nil
+            transport.send(.response(to: message, type: "error", errorBody("capture_control_failed", "fatal", "\(error)", id)))
+        }
     }
 
     private func acknowledge(_ message: ControlMessage) {

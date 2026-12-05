@@ -23,6 +23,7 @@ public final class LiveCapture {
     private var listeners: [(AudioObjectPropertyAddress, AudioObjectPropertyListenerBlock)] = []
     private var configurationObserver: NSObjectProtocol?
     private var coordinator: ConfigurationRestartCoordinator?
+    private var running = false
 
     public init(onFrame: @escaping FrameHandler, onDeviceChange: @escaping DeviceHandler, onFailure: @escaping FailureHandler,
                 diagnostics: CaptureDiagnostics? = nil) {
@@ -40,6 +41,11 @@ public final class LiveCapture {
     }
 
     public func start(voiceProcessing: Bool) throws {
+        try deliveryQueue.sync { try startOnQueue(voiceProcessing: voiceProcessing) }
+    }
+
+    private func startOnQueue(voiceProcessing: Bool) throws {
+        running = true
         self.voiceProcessing = voiceProcessing
         wireDiagnostics()
         let source = RestartSourceAdapter(capture: self)
@@ -55,10 +61,21 @@ public final class LiveCapture {
             })
         try coordinator?.start(voiceProcessing: voiceProcessing)
         watchDefaultDevices()
-        configurationObserver = microphone.onConfigurationChange { [weak self] in self?.coordinator?.configurationChanged() }
+        configurationObserver = microphone.onConfigurationChange { [weak self] in
+            self?.deliveryQueue.async { self?.coordinator?.configurationChanged() }
+        }
     }
 
-    public func stop() {
+    @discardableResult
+    public func stop() -> Bool {
+        deliveryQueue.sync {
+            stopOnQueue()
+            return systemTap.lastStopSucceeded
+        }
+    }
+
+    private func stopOnQueue() {
+        running = false
         coordinator?.stop()
         coordinator = nil
         removeListeners()
@@ -95,6 +112,7 @@ public final class LiveCapture {
 
     /// The tap is bound to the output device it was created for, so a new default output needs a new tap.
     private func restartSystem() {
+        guard running else { return }
         stopSystemTap()
         do { try startSystemTap() } catch { onFailure(StreamID.system, "\(error)") }
         onDeviceChange(StreamID.system, systemTap.deviceName)
@@ -102,6 +120,7 @@ public final class LiveCapture {
 
     /// A new default input device needs a new microphone tap.
     private func restartMicrophone() {
+        guard running else { return }
         stopMicrophone()
         do { try startMicrophone(voiceProcessing: voiceProcessing) } catch { onFailure(StreamID.mic, "\(error)") }
         onDeviceChange(StreamID.mic, microphone.deviceName)
@@ -110,6 +129,7 @@ public final class LiveCapture {
     private func deliver(_ buffer: AVAudioPCMBuffer, stream: UInt8) {
         diagnostics?.observe(stream: stream, frames: Int(buffer.frameLength), peak: peakLevel(of: buffer))
         deliveryQueue.async { [self] in
+            guard running else { return }
             if normalizers[stream] == nil { normalizers[stream] = StreamNormalizer(input: buffer.format) }
             guard let normalizer = normalizers[stream] else {
                 onFailure(stream, "unsupported device format \(buffer.format)")

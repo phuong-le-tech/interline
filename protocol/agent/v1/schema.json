@@ -9,7 +9,7 @@
     "v": { "const": 1 },
     "t": {
       "enum": ["hello", "hello.ack", "hello.reject", "heartbeat", "session.start", "session.started",
-               "session.stop", "session.stopped", "audio.chunk", "audio.ack", "vad.segment", "stt.final",
+               "session.stop", "session.stopped", "session.pause", "session.paused", "session.resume", "session.resumed", "audio.chunk", "audio.ack", "vad.segment", "stt.final",
                "error", "shutdown", "shutdown.ok",
                "level", "stt.partial", "device.changed", "permission.status", "permission.request",
                "permission.denied", "transcribe.file", "transcribe.file.done",
@@ -21,6 +21,10 @@
     "body": { "type": "object" }
   },
   "allOf": [
+    {"if": {"properties": {"t": {"const": "session.pause"}}, "required": ["t"]}, "then": {"required": ["id"], "properties": {"body": {"$ref": "#/$defs/sessionStop"}}}},
+    {"if": {"properties": {"t": {"const": "session.paused"}}, "required": ["t"]}, "then": {"required": ["re"], "properties": {"body": {"$ref": "#/$defs/sessionControlAck"}}}},
+    {"if": {"properties": {"t": {"const": "session.resume"}}, "required": ["t"]}, "then": {"required": ["id"], "properties": {"body": {"$ref": "#/$defs/sessionStop"}}}},
+    {"if": {"properties": {"t": {"const": "session.resumed"}}, "required": ["t"]}, "then": {"required": ["re"], "properties": {"body": {"$ref": "#/$defs/sessionControlAck"}}}},
     { "if": { "properties": { "t": { "const": "hello" } }, "required": ["t"] }, "then": { "properties": { "body": { "$ref": "#/$defs/hello" } } } },
     { "if": { "properties": { "t": { "const": "hello.ack" } }, "required": ["t"] }, "then": { "properties": { "body": { "$ref": "#/$defs/helloAck" } } } },
     { "if": { "properties": { "t": { "const": "hello.reject" } }, "required": ["t"] }, "then": { "properties": { "body": { "$ref": "#/$defs/helloReject" } } } },
@@ -49,6 +53,7 @@
     { "if": { "properties": { "t": { "const": "secret.delete" } }, "required": ["t", "id"] }, "then": { "properties": { "body": { "$ref": "#/$defs/secretDeleteRequest" } } } }
   ],
   "$defs": {
+    "sessionControlAck": {"type": "object", "required": ["session_id", "at_ms"], "properties": {"session_id": {"type": "string", "minLength": 1}, "at_ms": {"type": "integer", "minimum": 0}}},
     "calendarQuery": {
       "type": "object", "required": ["from_ms", "to_ms"],
       "properties": { "from_ms": { "type": "integer" }, "to_ms": { "type": "integer" } }
@@ -223,7 +228,8 @@
                 "previous_spool_dirs": { "type": "array", "items": { "type": "string" } },
                 "acked": { "type": "object" },
                 "stt_done_until_sample": { "type": "object" },
-                "next_seq": { "type": "object" }
+                "next_seq": { "type": "object" },
+                "next_sample": { "type": "object", "properties": { "mic": { "type": "integer", "minimum": 0 }, "system": { "type": "integer", "minimum": 0 } } }
               }
             }
           ]

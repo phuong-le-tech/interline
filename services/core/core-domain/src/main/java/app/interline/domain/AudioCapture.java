@@ -6,6 +6,10 @@ public interface AudioCapture {
 
     void stop(String sessionId);
 
+    void pause(String sessionId);
+
+    void resume(String sessionId);
+
     /** Tell the agent that frames up to {@code seq} are durable. Returns false when it could not be delivered. */
     boolean acknowledge(StreamKind stream, long seq, int window);
 

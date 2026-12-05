@@ -13,6 +13,10 @@ public interface CaptureListener {
     void finalSegment(FinalSegment segment);
     void sessionStopped(String sessionId);
 
+    default void sessionPaused(String sessionId, long atMs) { }
+
+    default void sessionResumed(String sessionId, long atMs) { }
+
     /** Live meter reading, 0..1, roughly ten per second and stream. */
     void level(String sessionId, StreamKind stream, double rms);
 
