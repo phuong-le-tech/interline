@@ -1,4 +1,8 @@
 export const en = {
+  "import_audio": "Import audio",
+  "import_processing": "Importing and transcribing audio...",
+  "import_failed": "Audio import failed. Check the audio format and speech model.",
+
   "starting_app": "Starting Interline...",
   "record": "Record",
   "stop": "Stop",

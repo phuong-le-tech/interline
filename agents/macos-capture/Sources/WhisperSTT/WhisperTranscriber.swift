@@ -64,8 +64,9 @@ public final class WhisperTranscriber: Transcriber {
     public func transcribeFile(_ url: URL, stream: UInt8, policy: STTPolicy,
                                emit: @escaping (TranscriptEvent) -> Void) throws -> (segments: Int, durationSamples: Int) {
         guard let modelPath = policy.modelPath else { throw ModelLoadError("transcribe.file carries no stt.model_path") }
-        let wav = try WavFile.read(url)
-        let pcm = try PCMConverter().convert(interleaved: wav.mixedToMono(), sampleRate: wav.sampleRate, channels: 1)
+        // shortcut: offline PCM stays in memory, stream decoding when long imports need a lower memory ceiling.
+        let wav = try AudioFileDecoder.read(url)
+        let pcm = try PCMConverter().convert(interleaved: wav.samples, sampleRate: wav.sampleRate, channels: wav.channels)
         return try queue.sync {
             var imported = policy
             imported.partials = false

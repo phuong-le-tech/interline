@@ -152,7 +152,7 @@ export class CoreClient {
 
   private url(path: string): string {
     const allowed =
-        /^\/(recording\/(start|stop)|settings\/(consent|retention|ui|system|permissions\/(microphone|system_audio|calendar))|privacy|trash(\/[A-Za-z0-9%._~-]+)?|meetings|meetings\/[A-Za-z0-9%._~-]+|meetings\/[A-Za-z0-9%-._~]+\/(restore|consent-ack|transcript|blocks|blocks\/[A-Za-z0-9%-._~]+|blocks\/[A-Za-z0-9%-._~]+\/accept|enhance|enhance\/undo|followup-email|actions|ai-runs|export|brief|brief\/ai)|calendar\/(ics-source|sync|events(\?.*)?|events\/[A-Za-z0-9%-._~]+\/meeting)|search(\?.*)?|templates|providers(\/[A-Za-z0-9%-._~]+(\/(key|test))?)?|models(\/[A-Za-z0-9%._~-]+\/download)?|events)$/;
+        /^\/(recording\/(start|stop)|settings\/(consent|retention|ui|system|permissions\/(microphone|system_audio|calendar))|privacy|trash(\/[A-Za-z0-9%._~-]+)?|meetings|meetings\/import\?filename=[^&]+|meetings\/[A-Za-z0-9%._~-]+|meetings\/[A-Za-z0-9%-._~]+\/(restore|consent-ack|transcript|blocks|blocks\/[A-Za-z0-9%-._~]+|blocks\/[A-Za-z0-9%-._~]+\/accept|enhance|enhance\/undo|followup-email|actions|ai-runs|export|brief|brief\/ai)|calendar\/(ics-source|sync|events(\?.*)?|events\/[A-Za-z0-9%-._~]+\/meeting)|search(\?.*)?|templates|providers(\/[A-Za-z0-9%-._~]+(\/(key|test))?)?|models(\/[A-Za-z0-9%._~-]+\/download)?|events)$/;
     if (!allowed.test(path)) {
       throw new Error(`invalid API path: ${path}`);
     }
@@ -186,6 +186,10 @@ export class CoreClient {
       const problem = (await response.json().catch(() => ({}))) as { detail?: string; code?: string };
       throw Object.assign(new Error(problem.detail ?? `HTTP ${response.status}`), { code: problem.code });
     }
+  }
+
+  importAudio(file: File): Promise<{ id: string }> {
+    return this.json(`/meetings/import?filename=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file });
   }
 
   startRecording(meetingId?: string): Promise<{ meetingId: string }> {

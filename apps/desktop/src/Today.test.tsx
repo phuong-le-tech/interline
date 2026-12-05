@@ -10,6 +10,8 @@ const event = { id: 'e1', title: 'Standup', starts_at: Date.now(), ends_at: Date
 
 function fake(over: Record<string, unknown> = {}) {
   return {
+    importAudio: vi.fn().mockResolvedValue({ id: 'import1' }),
+    meetings: vi.fn().mockResolvedValue([]),
     icsSource: vi.fn().mockResolvedValue({ configured: false }),
     calendarEvents: vi.fn().mockResolvedValue([]),
     setIcsSource: vi.fn().mockResolvedValue(undefined),

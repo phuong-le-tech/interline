@@ -1,6 +1,10 @@
 import type { en } from './en';
 
 export const fr = {
+  "import_audio": "Importer un audio",
+  "import_processing": "Importation et transcription en cours...",
+  "import_failed": "Échec de l’importation. Vérifiez le format audio et le modèle vocal.",
+
   "starting_app": "Démarrage d’Interline...",
   "record": "Enregistrer",
   "stop": "Arrêter",
