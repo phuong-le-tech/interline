@@ -27,6 +27,28 @@ class M1Test {
     private static final int SAMPLES = 128000;
     @TempDir Path work;
 
+    @Test void pauseStopsAudioAndResumeKeepsSequenceWithTimelineDiscontinuity() throws Exception {
+        try (Peer p = connected()) {
+            p.start(50);
+            Audio before = p.nextAudio();
+            p.send("c-pause", "session.pause", null, obj().put("session_id", SESSION));
+            Packet paused = p.match(e -> e.type().equals("session.paused") || e.type().equals("error"), 3000);
+            assertThat(paused.type()).isEqualTo("session.paused");
+            assertThat(paused.json.path("re").asText()).isEqualTo("c-pause");
+            assertThat(p.collect(600)).noneMatch(e -> e.kind == 2 || e.type().equals("level"));
+            p.send("c-resume", "session.resume", null, obj().put("session_id", SESSION));
+            Packet resumed = p.until("session.resumed", 3000);
+            assertThat(resumed.json.path("re").asText()).isEqualTo("c-resume");
+            Audio after = p.nextAudio();
+            assertThat(after.flags & 2).isEqualTo(2);
+            assertThat(after.sample - after.seq * 1600).isGreaterThanOrEqualTo(8000);
+            assertThat(after.seq).isGreaterThanOrEqualTo(before.seq);
+            p.send("c-stop", "session.stop", null, obj().put("session_id", SESSION));
+            p.until("session.stopped", 3000);
+            p.shutdown();
+        }
+    }
+
     @Test void AC4_contract_helloWithinOneSecondHasVersionIdentityAndCapabilities() throws Exception {
         try (Peer p = launch()) {
             Packet hello = p.next(1000);

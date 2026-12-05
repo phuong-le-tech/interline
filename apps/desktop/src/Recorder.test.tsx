@@ -6,6 +6,18 @@ import { Recorder, formatElapsed } from './Recorder';
 afterEach(cleanup);
 
 describe('Recorder', () => {
+  it('offers pause while live and resume while paused', () => {
+    const onPause = vi.fn();
+    const onResume = vi.fn();
+    const props = { levels: { mic: 0, system: 0 }, canStop: true, onStop: vi.fn(), onPause, onResume };
+    const view = render(<Recorder {...props} paused={false} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(onPause).toHaveBeenCalledOnce();
+    view.rerender(<Recorder {...props} paused />);
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+    expect(onResume).toHaveBeenCalledOnce();
+    expect(view.container.querySelector('.recorder.paused')).not.toBeNull();
+  });
   it('formats the elapsed time', () => {
     expect(formatElapsed(0)).toBe('00:00');
     expect(formatElapsed(75)).toBe('01:15');
