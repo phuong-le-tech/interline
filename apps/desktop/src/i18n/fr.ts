@@ -157,6 +157,8 @@ export const fr = {
   "configure_provider": "Configurer un fournisseur",
   "engine_restarting": "Interline redémarre son moteur",
   "other_points": "Autres points",
+  "summary": "Résumé",
+  "key_points": "Points clés",
   "ai_addition": "Ajout de l’IA",
   "version": "Version",
   "mine": "Mes notes",

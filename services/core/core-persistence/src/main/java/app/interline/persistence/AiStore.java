@@ -32,7 +32,12 @@ public final class AiStore {
                          Integer inputTokens, Integer outputTokens, String status, Double costEstimateUsd) { }
 
     /** An addition under a user block ({@code parentId}) or, with a null parent, an "other point". */
-    public record AdditionWrite(String parentId, String text, List<Long> sources) { }
+    /** {@code role} is null for an addition or an other point, {@code "summary"} for the meeting summary. */
+    public record AdditionWrite(String parentId, String text, List<Long> sources, String role) {
+        public AdditionWrite(String parentId, String text, List<Long> sources) {
+            this(parentId, text, sources, null);
+        }
+    }
 
     public record ActionWrite(String text, String owner, String dueDate, Long sourceSegmentId) { }
 
@@ -165,9 +170,9 @@ public final class AiStore {
         }
         String id = UuidV7.next(nowMs);
         db.sql("INSERT INTO note_blocks(id, meeting_id, parent_id, position, kind, origin, content, plain_text, ai_run_id, "
-                        + "ai_state, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                        + "ai_state, ai_role, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
                 .params(id, meetingId, addition.parentId(), position, KIND_PARAGRAPH, ORIGIN_AI, addition.text(),
-                        addition.text(), runId, NoteStore.STATE_PROPOSED, nowMs, nowMs).update();
+                        addition.text(), runId, NoteStore.STATE_PROPOSED, addition.role(), nowMs, nowMs).update();
         for (long source : addition.sources()) {
             db.sql("INSERT OR IGNORE INTO block_sources(block_id, segment_id) VALUES (?, ?)").params(id, source).update();
         }

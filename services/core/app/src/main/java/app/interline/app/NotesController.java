@@ -165,6 +165,7 @@ class NotesController {
         if (block.anchorMs() != null) view.put("anchor_ms", block.anchorMs());
         view.put("client_rev", block.clientRev());
         if (block.aiState() != null) view.put("ai_state", block.aiState());
+        if (block.aiRole() != null) view.put("ai_role", block.aiRole());
         view.put("sources", sources);
         return view;
     }

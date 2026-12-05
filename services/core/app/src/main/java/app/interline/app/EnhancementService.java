@@ -145,6 +145,8 @@ final class EnhancementService {
         }
     }
 
+    private static final String SUMMARY_ROLE = "summary";
+
     private void store(String meetingId, String runId, EnhancementOutput output, List<SegmentRow> segments) {
         Set<Long> citable = segments.stream().filter(s -> !s.suppressed()).map(SegmentRow::id).collect(Collectors.toSet());
         List<AdditionWrite> additions = new ArrayList<>();
@@ -152,6 +154,9 @@ final class EnhancementService {
             for (EnhancementOutput.Addition addition : block.additions()) {
                 additions.add(new AdditionWrite(block.userBlockId(), addition.text(), cited(addition.sources(), citable)));
             }
+        }
+        if (output.summary() != null) {
+            additions.add(new AdditionWrite(null, output.summary().text(), cited(output.summary().sources(), citable), SUMMARY_ROLE));
         }
         output.otherPoints().forEach(p -> additions.add(new AdditionWrite(null, p.text(), cited(p.sources(), citable))));
         List<ActionWrite> actions = output.actionItems().stream().map(a -> new ActionWrite(a.text(), a.owner(), a.due(),

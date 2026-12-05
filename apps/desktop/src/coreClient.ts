@@ -39,6 +39,7 @@ export type Block = {
   anchor_ms?: number;
   client_rev: number;
   ai_state?: 'proposed' | 'accepted' | 'edited';
+  ai_role?: 'summary';
   sources: number[];
 };
 

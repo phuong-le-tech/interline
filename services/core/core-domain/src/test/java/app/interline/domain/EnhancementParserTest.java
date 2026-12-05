@@ -75,4 +75,11 @@ class EnhancementParserTest {
 
         assertThat(output.blocks().get(0).additions().get(0).sources()).isEmpty();
     }
+
+    @Test void summary_isOptionalAndParsedWithItsSources() {
+        assertThat(EnhancementParser.parse("{\"blocks\":[]}").summary()).isNull();
+        assertThat(EnhancementParser.parse("{\"blocks\":[],\"summary\":null}").summary()).isNull();
+        assertThat(EnhancementParser.parse("{\"blocks\":[],\"summary\":{\"text\":\"Short.\",\"sources\":[3]}}").summary())
+                .isEqualTo(new EnhancementOutput.Summary("Short.", java.util.List.of(3L)));
+    }
 }

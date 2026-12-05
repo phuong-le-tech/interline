@@ -155,6 +155,8 @@ export const en = {
   "configure_provider": "Configure a provider",
   "engine_restarting": "Interline is restarting its engine",
   "other_points": "Other points",
+  "summary": "Summary",
+  "key_points": "Key points",
   "ai_addition": "AI addition",
   "version": "Version",
   "mine": "Mine",

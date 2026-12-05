@@ -31,7 +31,12 @@ public final class EnhancementParser {
             actions.add(new EnhancementOutput.ActionItem(text(action, "text"), optionalText(action, "owner"),
                     optionalText(action, "due"), sources(action)));
         }
-        return new EnhancementOutput(blocks, otherPoints, actions, optionalText(document, "title_suggestion"));
+        EnhancementOutput.Summary summary = null;
+        if (document.get("summary") != null) {
+            Map<String, Object> value = object(document.get("summary"), "summary");
+            summary = new EnhancementOutput.Summary(text(value, "text"), sources(value));
+        }
+        return new EnhancementOutput(blocks, otherPoints, actions, optionalText(document, "title_suggestion"), summary);
     }
 
     private static EnhancementOutput.BlockAdditions block(Map<String, Object> block) {

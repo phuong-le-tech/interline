@@ -90,3 +90,22 @@ it.each([['en', 'Dismiss'], ['fr', 'Fermer']] as const)('names action dismissal 
   render(<Notes client={client as unknown as CoreClient} meetingId="m1" coreAlive />);
   for (const text of ['Send report', 'Review budget']) expect(await screen.findByRole('button', { name: `${dismiss}${locale === 'fr' ? ' : ' : ': '}${text}` })).toBeVisible();
 });
+
+it('shows the cited summary above Key points, each addition under its line, and keeps the summary out of Other points', async () => {
+  const client = {
+    blocks: vi.fn().mockResolvedValue([
+      { id: 'u1', kind: 'paragraph', origin: 'user', position: 'a', content: 'budget ok', plain_text: 'budget ok', client_rev: 1, sources: [] },
+      { id: 'ai1', kind: 'paragraph', origin: 'ai', parent_id: 'u1', position: 'a.1', content: 'Approved on Monday.', plain_text: 'Approved on Monday.', client_rev: 1, ai_state: 'proposed', sources: [1] },
+      { id: 's1', kind: 'paragraph', origin: 'ai', position: 'z0', content: 'The team approved the budget.', plain_text: 'The team approved the budget.', client_rev: 1, ai_state: 'proposed', ai_role: 'summary', sources: [1] },
+    ]),
+    transcript: vi.fn().mockResolvedValue([]), providers: vi.fn().mockResolvedValue([]), templates: vi.fn().mockResolvedValue([]),
+    brief: vi.fn().mockRejectedValue(new Error()), actions: vi.fn().mockResolvedValue([]),
+  };
+  render(<Notes client={client as unknown as CoreClient} meetingId="m1" coreAlive />);
+  const summary = await screen.findByRole('region', { name: 'Summary' });
+  expect(summary).toHaveTextContent('The team approved the budget.');
+  expect(screen.queryByText('Other points')).toBeNull();
+  const line = screen.getByText('budget ok');
+  expect(line.nextElementSibling).toHaveTextContent('Approved on Monday.');
+  expect(screen.getByRole('heading', { name: 'Key points' })).toBeInTheDocument();
+});

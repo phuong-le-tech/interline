@@ -382,7 +382,7 @@ note blocks (anchor_ms) ----> alignment: block window = [anchor - 45 s, next anc
 Unchanged in substance from draft 1, now in `core-ai` with Spring AI:
 - **Principle**: the AI never writes instead of the user, it writes under the user.
 - **Input**: ordered user blocks `{id, kind, text, anchor_ms}`; transcript as `[S123 12:04 Them] text`; metadata (title, participants, template, notes language).
-- **Output**: strict JSON (`blocks[].additions[{text, sources}]`, `other_points`, `action_items[{text, owner, due, sources}]`, `title_suggestion`), requested with the provider's JSON-schema mode when supported (`supports_json_schema`), through Spring AI structured output.
+- **Output**: strict JSON (`blocks[].additions[{text, sources}]`, `other_points`, `action_items[{text, owner, due, sources}]`, `title_suggestion`, and since prompt `enhance/v2` an optional `summary{text, sources}`: at most 320 characters and 3 sentences, cited like every addition, dropped when it fails validation, stored as an AI block with `ai_role = 'summary'` (V10) and shown above the notes), requested with the provider's JSON-schema mode when supported (`supports_json_schema`), through Spring AI structured output.
 - **Validation in `core-domain`** (pure Java, provider-agnostic): known `user_block_id`, existing sources, valid JSON; additions without a valid source are rejected; one retry with the error, then a visible failure with notes untouched.
 - **Windowed mode** for small-context local models (< 16 k tokens); full transcript otherwise (1 h is about 12 to 15 k tokens).
 - **Visible diff, accept/edit/delete per addition, undo all** through the `raw_user` snapshot; re-enhance never touches user blocks or accepted/edited additions.

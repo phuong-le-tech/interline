@@ -111,7 +111,8 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
   const userBlocks = blocks.filter((b) => b.origin === 'user');
   const aiBlocks = blocks.filter((b) => b.origin === 'ai');
   const additions = aiBlocks.filter((b) => b.parent_id);
-  const otherPoints = aiBlocks.filter((b) => !b.parent_id);
+  const summary = aiBlocks.find((b) => b.ai_role === 'summary');
+  const otherPoints = aiBlocks.filter((b) => !b.parent_id && b.ai_role !== 'summary');
 
   const sendBlock = async (blockId: string, payload: JournalPayload) => {
     const journal = journalRef.current;
@@ -211,7 +212,7 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
   // While capturing, the paper is a plain notebook (prototype screen 02): enhancement controls wait for the end.
   const live = meeting != null && ['starting', 'recording', 'paused'].includes(meeting.status);
   // Switch back to Mine to edit your own lines; the enhanced view reads them in place.
-  const interleaved = mode === 'enhanced' && additions.length > 0 && !live;
+  const interleaved = mode === 'enhanced' && (additions.length > 0 || summary != null) && !live;
   return (
     <section className="notes-view">
       <Brief key={briefVersion} client={client} meetingId={meetingId} />
@@ -264,6 +265,11 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
           {interleaved ? (
             // Enhanced reading view: each addition hangs under the line it completes. User text is shown as stored, never rewritten.
             <div className="note-read">
+              {summary && <section className="note-section" aria-label={t('summary')}>
+                <h2 className="section-label">{t('summary')}</h2>
+                {addition(summary)}
+              </section>}
+              <h2 className="section-label">{t('key_points')}</h2>
               {userBlocks.map((block) => (
                 <Fragment key={block.id}>
                   <p className="note-line" data-origin="user" data-block-id={block.id}>{block.plain_text}</p>

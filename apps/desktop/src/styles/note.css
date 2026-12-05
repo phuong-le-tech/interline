@@ -81,3 +81,7 @@
 .note-line { margin: var(--space-5) 0 0; max-width: none; white-space: pre-wrap; }
 .note-read > .note-line:first-child { margin-top: 0; }
 .note-read .ai-addition { margin-top: var(--space-3); }
+.note-read > .section-label:first-child, .note-read > .note-section:first-child > .section-label { margin-top: 0; padding-top: 0; border-top: 0; }
+.note-read > .note-section .ai-addition { margin-top: 0; }
+.note-read > h2.section-label + .note-line { margin-top: 0; }
+.note-read .section-label, .ai-hint { font-family: var(--font-ui); }

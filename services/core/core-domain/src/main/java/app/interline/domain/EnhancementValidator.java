@@ -22,6 +22,8 @@ public final class EnhancementValidator {
     /** An addition may be at most this many characters longer than the fragment it sits under. */
     static final int BUDGET_EXTRA_CHARS = 80;
     static final int MAX_SENTENCES = 3;
+    /** A summary is a few lines at most: it sits above the notes and must never dwarf them. */
+    static final int SUMMARY_MAX_CHARS = 320;
     private static final Pattern SENTENCE_END = Pattern.compile("[.!?]+(\\s+|$)");
     private static final Pattern DIACRITICS = Pattern.compile("\\p{M}+");
     private static final Pattern NOT_WORD = Pattern.compile("[^\\p{L}\\p{N}]+");
@@ -46,7 +48,11 @@ public final class EnhancementValidator {
                 .filter(p -> check(p.text(), p.sources(), violations)).toList();
         List<ActionItem> actions = output.actionItems().stream()
                 .filter(a -> check(a.text(), a.sources(), violations)).toList();
-        return new ValidationResult(new EnhancementOutput(List.copyOf(blocks), points, actions, output.titleSuggestion()),
+        EnhancementOutput.Summary summary = output.summary();
+        if (summary != null && !(check(summary.text(), summary.sources(), violations) && summaryFits(summary.text(), violations))) {
+            summary = null;
+        }
+        return new ValidationResult(new EnhancementOutput(List.copyOf(blocks), points, actions, output.titleSuggestion(), summary),
                 List.copyOf(violations));
     }
 
@@ -74,6 +80,18 @@ public final class EnhancementValidator {
         }
         if (sources.stream().noneMatch(citableSegments::contains)) {
             violations.add(new Violation(Rule.UNKNOWN_SOURCE, "unknown source " + sources + " for \"" + text + "\""));
+            return false;
+        }
+        return true;
+    }
+
+    private static boolean summaryFits(String text, List<Violation> violations) {
+        if (text.length() > SUMMARY_MAX_CHARS) {
+            violations.add(new Violation(Rule.OVER_BUDGET, "summary over budget: \"" + text + "\""));
+            return false;
+        }
+        if (sentenceCount(text) > MAX_SENTENCES) {
+            violations.add(new Violation(Rule.TOO_MANY_SENTENCES, "summary has more than " + MAX_SENTENCES + " sentences"));
             return false;
         }
         return true;
