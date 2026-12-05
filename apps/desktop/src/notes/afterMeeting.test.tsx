@@ -36,11 +36,11 @@ it('wires templates, undo, acceptance, actions and clipboard export', async () =
   expect(screen.queryByRole('checkbox', { name: 'Send report' })).toBeNull();
 });
 
-it('anchors new user blocks to the recording clock and keeps the first anchor on later edits', async () => {
+it.each([false, true])('anchors new user blocks and preserves the first anchor (session clock: %s)', async (sessionClock) => {
   const putBlock = vi.fn().mockResolvedValue({});
   const client = { blocks: async () => [], transcript: async () => [], providers: async () => [], actions: async () => [], templates: async () => [], brief: async () => { throw new Error(); }, putBlock };
   const now = Date.now();
-  render(<Notes client={client as unknown as CoreClient} meetingId="m1" coreAlive meeting={{ id: 'm1', title: 'Meeting', status: 'recording', startedAt: now - 12000, endedAt: null, consentAckAt: null }} />);
+  render(<Notes client={client as unknown as CoreClient} meetingId="m1" coreAlive anchorTime={sessionClock ? () => 12500 : undefined} meeting={{ id: 'm1', title: 'Meeting', status: 'recording', startedAt: now - 12000, endedAt: null, consentAckAt: null }} />);
   const editor = await screen.findByRole('textbox', { name: 'Notes' });
   Object.defineProperty(editor.firstElementChild, 'innerText', { configurable: true, value: 'My words' });
   fireEvent.input(editor);
@@ -49,6 +49,7 @@ it('anchors new user blocks to the recording clock and keeps the first anchor on
   const first = putBlock.mock.calls[0];
   expect(first[2].anchor_ms).toBeGreaterThanOrEqual(12000);
   expect(first[2].anchor_ms).toBeLessThan(14000);
+  if (sessionClock) expect(first[2].anchor_ms).toBe(12500);
   fireEvent.input(editor);
   fireEvent.blur(editor);
   await waitFor(() => expect(putBlock.mock.calls.length).toBeGreaterThan(1));
