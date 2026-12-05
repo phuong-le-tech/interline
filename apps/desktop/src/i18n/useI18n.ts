@@ -29,6 +29,7 @@ export function useI18n() {
 }
 
 const ERROR_KEYS: Record<string, MessageKey> = {
+  import_failed: 'import_failed',
   no_provider: 'error_no_provider', secret_store_unavailable: 'error_secret_store',
   calendar_not_configured: 'error_calendar_missing', calendar_fetch_failed: 'error_calendar_fetch',
   meeting_not_deletable: 'error_meeting_busy', meeting_not_restorable: 'error_meeting_restore',

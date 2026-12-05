@@ -27,6 +27,9 @@ public interface CaptureListener {
     /** A final segment of an offline import, positioned relative to the start of the imported file. */
     void importedSegment(String jobId, FinalSegment segment);
 
+    /** Validated offline file duration at 16 kHz, before transcription begins. */
+    default void importStarted(String jobId, long durationSamples) { }
+
     void importFinished(String jobId, int segments);
 
     /** The agent refused or failed an import; the job stays pending for the next agent. */

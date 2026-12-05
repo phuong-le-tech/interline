@@ -232,6 +232,10 @@ public final class AgentPlatformCapabilities implements PlatformCapabilities, Au
                 if (!"calendar".equals(body.path("permission").asText())) listener.permissionDenied(body.path("session_id").asText(null),
                     body.path("permission").asText(), body.path("detection").asText(), body.path("settings_uri").asText());
             }
+            case "transcribe.file.started" -> {
+                String jobId = body.path("job_id").asText();
+                if (pendingImports.containsKey(jobId)) listener.importStarted(jobId, body.path("duration_samples").asLong());
+            }
             case "transcribe.file.done" -> {
                 String jobId = body.path("job_id").asText();
                 pendingImports.remove(jobId);
@@ -288,6 +292,16 @@ public final class AgentPlatformCapabilities implements PlatformCapabilities, Au
         String sessionId = body.path("session_id").asText();
         if (pendingImports.containsKey(sessionId)) listener.importedSegment(sessionId, segment);
         else listener.finalSegment(segment);
+    }
+
+    @Override public void cancelImport(String jobId) {
+        pendingImports.remove(jobId);
+        Link current = link;
+        // Protocol v1 has no per-job cancellation; the supervisor restarts the killed worker.
+        if (current != null) {
+            current.ready = false;
+            ProcessTree.destroy(current.process);
+        }
     }
 
     @Override public void transcribeFile(String jobId, String path, StreamKind stream, String language) {

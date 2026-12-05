@@ -1,5 +1,5 @@
 import { useI18n } from './i18n/useI18n';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CalendarEvent, CoreClient } from './coreClient';
 import type { ReactNode } from 'react';
 import { Icon } from './ui/Icon';
@@ -15,6 +15,8 @@ function todayRange(): [number, number] {
 /** Today's events, the calendar link, and manual meetings. The calendar is fetched only when the user asks. */
 export function Today({ client, onOpenMeeting, onOpenTrash, children }: { client: CoreClient; onOpenMeeting: (meetingId: string) => void; onOpenTrash?: () => void; children?: ReactNode }) {
   const { t, language, errorMessage } = useI18n();
+  const picker = useRef<HTMLInputElement>(null);
+  const [importing, setImporting] = useState(false);
   const [host, setHost] = useState<string>();
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [url, setUrl] = useState('');
@@ -67,6 +69,29 @@ export function Today({ client, onOpenMeeting, onOpenTrash, children }: { client
         </div>
       )}
       <div className="meetings-head"><h2>{t('your_meetings')}</h2></div>
+      <input ref={picker} type="file" hidden accept=".m4a,.mp3,.wav" aria-label={t('import_audio')} onChange={(e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        void run(async () => {
+          setImporting(true);
+          try {
+            const { id } = await client.importAudio(file);
+            let meeting;
+            do {
+              await new Promise((resolve) => setTimeout(resolve, 1000));
+              meeting = (await client.meetings()).find((item) => item.id === id);
+            } while (meeting?.status === 'processing');
+            if (meeting?.status !== 'done') throw Object.assign(new Error(t('import_failed')), { code: 'import_failed' });
+            onOpenMeeting(id);
+          } catch (e) {
+            if (e && typeof e === 'object' && 'code' in e && e.code) throw e;
+            throw Object.assign(new Error(t('import_failed')), { code: 'import_failed' });
+          } finally { setImporting(false); }
+        });
+      }} />
+      <button type="button" disabled={busy} onClick={() => picker.current?.click()}>{t('import_audio')}</button>
+      {importing && <p role="status">{t('import_processing')}</p>}
       <h3 className="day-heading mono">{t('today')}</h3>
       {Boolean(error) && <p role="alert">{errorMessage(error)}</p>}
       <ul aria-label={t('today_events')} className="today-events">

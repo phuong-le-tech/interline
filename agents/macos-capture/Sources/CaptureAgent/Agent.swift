@@ -158,6 +158,8 @@ final class Agent {
         }
         DispatchQueue.global(qos: .utility).async { [self] in
             do {
+                let duration = try AudioFileDecoder.durationSamples(URL(fileURLWithPath: path))
+                transport.send(.event("transcribe.file.started", ["job_id": jobId, "duration_samples": duration]))
                 let result = try transcriber.transcribeFile(URL(fileURLWithPath: path), stream: stream, policy: policy) { event in
                     if case .final = event { self.transport.send(TranscriptMessage.message(for: event, sessionId: jobId)) }
                 }

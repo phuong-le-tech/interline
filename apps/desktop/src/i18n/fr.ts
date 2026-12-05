@@ -37,6 +37,9 @@ export const fr = {
   "token_count": "jetons",
   "estimated_cost": "coût estimé (USD)",
   "unknown_cost": "inconnu",
+  "import_audio": "Importer un audio",
+  "import_processing": "Importation et transcription en cours...",
+  "import_failed": "Échec de l’importation. Vérifiez le format audio et le modèle vocal.",
 
   "starting_app": "Démarrage d’Interline...",
   "record": "Enregistrer",

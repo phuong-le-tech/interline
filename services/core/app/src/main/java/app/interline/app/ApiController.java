@@ -49,6 +49,17 @@ class ApiController {
 
     record TranscriptLine(long id, String stream, String seg, String speaker, long startMs, long endMs, String text) { }
 
+    @PostMapping("/meetings/import")
+    ResponseEntity<Map<String, String>> importAudio(
+            @org.springframework.web.bind.annotation.RequestParam("filename") String filename,
+            jakarta.servlet.http.HttpServletRequest request) throws java.io.IOException {
+        String id = call(() -> {
+            try { return recording.importAudio(filename, request.getInputStream()); }
+            catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+        });
+        return ResponseEntity.accepted().body(Map.of("id", id));
+    }
+
     @PostMapping("/recording/start")
     StartedRecording start(@RequestBody(required = false) StartRequest request) {
         String requested = request != null ? request.language() : null;

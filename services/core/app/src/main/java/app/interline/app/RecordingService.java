@@ -78,6 +78,9 @@ public class RecordingService implements CaptureListener {
         return thread;
     });
 
+    private String importedMeeting;
+    private long importStartedAt;
+    private long importDurationMs;
     private AudioCapture capture;
     private boolean agentConnected;
     private volatile AgentInfo agent;
@@ -142,7 +145,7 @@ public class RecordingService implements CaptureListener {
         if (capture == null || unavailableCode != null) {
             throw new RecordingException(503, "Capture is unavailable" + (unavailableCode == null ? "" : ": " + unavailableCode));
         }
-        if (active != null) throw new RecordingException(409, "A recording is already running");
+        if (active != null || importedMeeting != null) throw new RecordingException(409, "A recording or import is already running");
         String storedLanguage = "auto".equals(language) ? null : language;
         if (storedLanguage != null && !storedLanguage.matches("^[a-z]{2,3}$")) {
             throw new RecordingException(400, "invalid_language",
@@ -171,6 +174,73 @@ public class RecordingService implements CaptureListener {
         return id;
     }
 
+    /** Uploaded bytes never supply a filesystem path to the agent. */
+    public String importAudio(String filename, java.io.InputStream input) throws java.io.IOException {
+        if (filename == null || filename.contains("/") || filename.contains("\\")
+                || !filename.toLowerCase(java.util.Locale.ROOT).matches(".+[.](m4a|mp3|wav)") || filename.contains(".."))
+            throw new RecordingException(400, "Choose an m4a, mp3 or wav file with a safe filename");
+        synchronized (this) { requireImportAvailable(); }
+        String id = UuidV7.next(clock.millis());
+        Path directory = properties.dataDir().resolve("audio").resolve(id);
+        Path root = properties.dataDir().toRealPath();
+        Path audioRoot = properties.dataDir().resolve("audio");
+        if (java.nio.file.Files.isSymbolicLink(audioRoot)) throw new RecordingException(400, "Unsafe audio location");
+        java.nio.file.Files.createDirectories(directory);
+        if (!directory.toRealPath().startsWith(root)) throw new RecordingException(400, "Unsafe audio location");
+        Path file = directory.resolve("source." + filename.substring(filename.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT));
+        try (var output = java.nio.file.Files.newOutputStream(file, java.nio.file.StandardOpenOption.CREATE_NEW)) {
+            byte[] buffer = new byte[8192];
+            long size = 0;
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                size += count;
+                if (size > 100L * 1024 * 1024) throw new RecordingException(413, "Audio must be at most 100 MiB");
+                output.write(buffer, 0, count);
+            }
+            if (size == 0) throw new RecordingException(400, "Audio file is empty");
+        } catch (Exception e) {
+            java.nio.file.Files.deleteIfExists(file);
+            java.nio.file.Files.deleteIfExists(directory);
+            throw e;
+        }
+        try {
+            synchronized (this) {
+                requireImportAvailable();
+                ingest.openMeeting(id);
+                store.setLanguage(id, "auto".equals(properties.stt().language()) ? null : properties.stt().language());
+                store.setStatus(id, MeetingStatus.PROCESSING, clock.millis());
+                importedMeeting = id;
+                importStartedAt = clock.millis();
+                importDurationMs = 0;
+                events.publish("recording.state", Map.of("meetingId", id, "state", "processing"));
+                try { capture.transcribeFile(id, file.toString(), StreamKind.SYSTEM, properties.stt().language()); }
+                catch (RuntimeException e) { importFailed(id, "import_failed", "Cannot start audio transcription"); }
+                return id;
+            }
+        } catch (RuntimeException e) {
+            new app.interline.persistence.AudioStore(properties.dataDir().resolve("audio")).deleteMeeting(id);
+            throw e;
+        }
+    }
+
+    private void requireImportAvailable() {
+        if (capture == null || !agentConnected || unavailableCode != null)
+            throw new RecordingException(503, "Transcription agent is unavailable");
+        if (active != null || importedMeeting != null) throw new RecordingException(409, "A recording or import is already running");
+        if (needsSpeechModel() && models.speechModel().isEmpty())
+            throw new RecordingException(409, MODEL_MISSING, "Download a speech model first");
+    }
+
+    private void finishImport(String id, MeetingStatus status, String message) {
+        store.endRun(id, "stopped", clock.millis());
+        store.setStatus(id, status, clock.millis(), status == MeetingStatus.DONE);
+        events.publish("import.progress", Map.of("meetingId", id, "state", status.dbValue(), "message", message));
+        events.publish("recording.state", Map.of("meetingId", id, "state", status.dbValue()));
+        if (status == MeetingStatus.FAILED)
+            events.publish("recording.error", Map.of("meetingId", id, "code", "import_failed", "message", message));
+        importedMeeting = null;
+    }
+
     /** Ask the agent to drain and stop. Completion is reported through the recording.state event. */
     public synchronized void stop() {
         if (active == null) throw new RecordingException(409, "No recording is running");
@@ -195,6 +265,9 @@ public class RecordingService implements CaptureListener {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+        synchronized (this) {
+            if (importedMeeting != null) finishImport(importedMeeting, MeetingStatus.FAILED, "Import interrupted by shutdown");
+        }
         timer.shutdownNow();
     }
 
@@ -209,6 +282,7 @@ public class RecordingService implements CaptureListener {
 
     @Override public synchronized void agentLost(String reason) {
         agentConnected = false;
+        if (importedMeeting != null) importFailed(importedMeeting, "agent_lost", "Transcription agent disconnected");
         if (active == null) return;
         if (active.status == MeetingStatus.PROCESSING) {
             finish(MeetingStatus.DONE, "stopped");
@@ -277,7 +351,23 @@ public class RecordingService implements CaptureListener {
 
     private static final long SAMPLES_PER_MS = 16;
 
+    @Override public synchronized void importStarted(String jobId, long durationSamples) {
+        if (!jobId.equals(importedMeeting)) return;
+        if (durationSamples <= 0 || durationSamples > 3L * 60 * 60 * 16000) {
+            importFailed(jobId, "invalid_audio_duration", "Audio must contain at most 3 hours");
+            capture.cancelImport(jobId);
+            return;
+        }
+        importDurationMs = durationSamples / SAMPLES_PER_MS;
+        events.publish("import.progress", Map.of("meetingId", jobId, "state", "processing", "durationMs", importDurationMs));
+    }
+
     @Override public synchronized void importedSegment(String jobId, FinalSegment segment) {
+        if (jobId.equals(importedMeeting)) {
+            ingest.recordFinal(jobId, segment, true);
+            events.publish("import.progress", Map.of("meetingId", jobId, "state", "processing", "endMs", segment.endSample() / SAMPLES_PER_MS));
+            return;
+        }
         recovery.pendingJobs().stream().filter(job -> job.id().equals(jobId)).findFirst().ifPresent(job ->
                 ingest.recordFinal(job.meetingId(), new FinalSegment(segment.stream(),
                         "i-" + job.offsetSamples() + "-" + segment.seg(), segment.startSample() + job.offsetSamples(),
@@ -285,11 +375,13 @@ public class RecordingService implements CaptureListener {
     }
 
     @Override public synchronized void importFinished(String jobId, int segments) {
+        if (jobId.equals(importedMeeting)) { finishImport(jobId, MeetingStatus.DONE, ""); return; }
         recovery.complete(jobId);
         LOG.log(System.Logger.Level.INFO, "recovery import {0} finished with {1} segments", jobId, segments);
     }
 
-    @Override public void importFailed(String jobId, String code, String message) {
+    @Override public synchronized void importFailed(String jobId, String code, String message) {
+        if (jobId.equals(importedMeeting)) { finishImport(jobId, MeetingStatus.FAILED, message); return; }
         LOG.log(System.Logger.Level.WARNING, "recovery import {0} failed ({1}); it stays queued", jobId, code);
     }
 
@@ -427,6 +519,12 @@ public class RecordingService implements CaptureListener {
     private void tick() {
         try {
             synchronized (this) {
+                if (importedMeeting != null && clock.millis() - importStartedAt > 30 * 60 * 1000L + 3 * importDurationMs) {
+                    String timedOut = importedMeeting;
+                    importFailed(timedOut, "timeout", "Audio transcription timed out; import the audio again");
+                    agentConnected = false;
+                    capture.cancelImport(timedOut);
+                }
                 if (active == null) return;
                 flushAcks();
                 if (active.status == MeetingStatus.PROCESSING

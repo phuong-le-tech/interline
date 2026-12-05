@@ -268,6 +268,8 @@ public final class MockAgent {
                     error("invalid_request", "warn", "Cannot read import file: " + e.getMessage(), null)));
             return;
         }
+        connection.send(ControlMessage.event("transcribe.file.started", ControlMessage.nodes().objectNode()
+                .put("job_id", jobId).put("duration_samples", durationSamples)));
         List<Region> regions = FileImport.regionsFor(script, stream, durationSamples);
         for (Region region : regions) {
             ObjectNode body = ControlMessage.nodes().objectNode().put("session_id", jobId).put("stream", stream)

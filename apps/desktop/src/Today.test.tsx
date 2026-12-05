@@ -10,6 +10,8 @@ const event = { id: 'e1', title: 'Standup', starts_at: Date.now(), ends_at: Date
 
 function fake(over: Record<string, unknown> = {}) {
   return {
+    importAudio: vi.fn().mockResolvedValue({ id: 'import1' }),
+    meetings: vi.fn().mockResolvedValue([]),
     icsSource: vi.fn().mockResolvedValue({ configured: false }),
     calendarEvents: vi.fn().mockResolvedValue([]),
     setIcsSource: vi.fn().mockResolvedValue(undefined),
@@ -22,6 +24,25 @@ function fake(over: Record<string, unknown> = {}) {
 }
 
 describe('Today', () => {
+  it('uploads the selected audio and opens the completed meeting', async () => {
+    const core = fake({ importAudio: vi.fn().mockResolvedValue({ id: 'import1' }), meetings: vi.fn().mockResolvedValue([{ id: 'import1', status: 'done' }]) });
+    const open = vi.fn();
+    render(<Today client={core as unknown as CoreClient} onOpenMeeting={open} />);
+    const file = new File(['audio'], 'meeting.wav', { type: 'audio/wav' });
+    fireEvent.change(screen.getByLabelText('Import audio'), { target: { files: [file] } });
+    expect(await screen.findByRole('status')).toHaveTextContent('Importing');
+    await waitFor(() => expect(open).toHaveBeenCalledWith('import1'), { timeout: 3000 });
+    expect(core.importAudio).toHaveBeenCalledWith(file);
+  });
+
+  it('announces upload errors and permits retry', async () => {
+    const core = fake({ importAudio: vi.fn().mockRejectedValue(new Error('Unsupported audio')) });
+    render(<Today client={core as unknown as CoreClient} onOpenMeeting={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Import audio'), { target: { files: [new File(['bad'], 'bad.mp3')] } });
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Import audio' })).toBeEnabled();
+  });
+
   it('retains the submitted ICS address when the initial sync fails', async () => {
     const core = fake({ syncCalendar: vi.fn().mockRejectedValue(Object.assign(new Error('Private detail'), { code: 'calendar_fetch_failed' })) });
     render(<Today client={core as unknown as CoreClient} onOpenMeeting={vi.fn()} />);
