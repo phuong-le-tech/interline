@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { createElement, StrictMode } from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createElement, StrictMode, type ReactNode } from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { CoreEvent, ModelView } from './coreClient';
@@ -22,6 +22,7 @@ vi.mock('./coreClient', async (importOriginal) => {
     waitForEndpoint: vi.fn().mockResolvedValue({ port: 12345, token: 'test' }),
     CoreClient: class {
       meetings = core.meetings;
+      blocks = vi.fn().mockResolvedValue([]);
       uiPreferences = vi.fn().mockResolvedValue({ onboarding_done: true, language: "en" });
       models = vi.fn(async () => core.models);
       downloadModel = core.download;
@@ -32,7 +33,7 @@ vi.mock('./coreClient', async (importOriginal) => {
     },
   };
 });
-vi.mock('./Today', () => ({ Today: () => null }));
+vi.mock('./Today', () => ({ Today: ({ children }: { children: ReactNode }) => children }));
 
 type TrayState = 'idle' | 'recording' | 'warning';
 type Banners = Partial<Record<PermissionKind, string>>;
@@ -221,4 +222,13 @@ it('refreshes the recording clock on state events and ignores older meeting resp
   await act(async () => first([{ ...meeting, title: 'Stale recording snapshot', status: 'recording', endedAt: null }]));
   expect(screen.queryByText('Stale recording snapshot')).toBeNull();
   expect(screen.getByText('Stopped snapshot')).toBeVisible();
+});
+
+it('stops the note recording clock immediately while the refreshed meeting is pending', async () => {
+  core.meetings.mockResolvedValue([{ id: 'm1', title: 'Meeting', status: 'recording', startedAt: 1000, endedAt: null, consentAckAt: null }]);
+  await mountApp();
+  await screen.findByText('Meeting');
+  core.meetings.mockImplementationOnce(() => new Promise(() => undefined));
+  await emit('recording.state', { meetingId: 'm1', state: 'done' });
+  expect(within(screen.getByRole('list', { name: 'Meetings' })).getByText('done')).toBeVisible();
 });
