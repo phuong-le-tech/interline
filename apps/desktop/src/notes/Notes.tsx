@@ -296,8 +296,8 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
               data-highlighted={highlightedSegment === seg.id}
             >
               <span className="mono">{formatClock(seg.startMs)}</span> <strong>{seg.speaker}</strong> {seg.text}
-              <button type="button" onClick={() => setTranscriptEdit({ id: seg.id, speaker: false, value: seg.text })}>{t('edit_segment')}</button>
-              <button type="button" onClick={() => setTranscriptEdit({ id: seg.id, speaker: true, value: seg.speaker })}>{t('rename_speaker')}</button>
+              <button type="button" aria-label={`${t('edit_segment')} - ${seg.speaker} ${formatClock(seg.startMs)} (${seg.id})`} onClick={() => setTranscriptEdit({ id: seg.id, speaker: false, value: seg.text })}>{t('edit_segment')}</button>
+              <button type="button" aria-label={`${t('rename_speaker')} - ${seg.speaker} ${formatClock(seg.startMs)} (${seg.id})`} onClick={() => setTranscriptEdit({ id: seg.id, speaker: true, value: seg.speaker })}>{t('rename_speaker')}</button>
               {transcriptEdit?.id === seg.id && <form onSubmit={(event) => {
                 event.preventDefault();
                 const edit = transcriptEdit;

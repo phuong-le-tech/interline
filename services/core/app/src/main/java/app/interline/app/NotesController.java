@@ -35,6 +35,8 @@ import java.util.Set;
 class NotesController {
     private static final Set<String> KINDS = Set.of("heading", "paragraph", "bullet", "todo", "quote");
     private static final MediaType MARKDOWN = new MediaType("text", "markdown", StandardCharsets.UTF_8);
+    private static final int MAX_SEGMENT_CHARS = 10_000;
+    private static final int MAX_SPEAKER_CHARS = 200;
     private static final String FORMAT_MARKDOWN = "markdown";
 
     private final NoteStore notes;
@@ -105,7 +107,9 @@ class NotesController {
     ResponseEntity<Void> correctSegment(@PathVariable("meetingId") String meetingId,
             @PathVariable("segmentId") long segmentId, @RequestBody Map<String, Object> request) {
         requireMeeting(meetingId);
-        if (!ai.correctSegment(meetingId, segmentId, new JsonBody(request).requiredText("text")))
+        String text = new JsonBody(request).requiredText("text");
+        if (text.length() > MAX_SEGMENT_CHARS) throw ApiProblems.badRequest("text exceeds 10000 characters");
+        if (!ai.correctSegment(meetingId, segmentId, text))
             throw ApiProblems.notFound("segment");
         return ResponseEntity.noContent().build();
     }
@@ -114,7 +118,9 @@ class NotesController {
     ResponseEntity<Void> renameSpeaker(@PathVariable("meetingId") String meetingId,
             @PathVariable("segmentId") long segmentId, @RequestBody Map<String, Object> request) {
         requireMeeting(meetingId);
-        if (!ai.renameSpeaker(meetingId, segmentId, new JsonBody(request).requiredText("label")))
+        String label = new JsonBody(request).requiredText("label");
+        if (label.length() > MAX_SPEAKER_CHARS) throw ApiProblems.badRequest("label exceeds 200 characters");
+        if (!ai.renameSpeaker(meetingId, segmentId, label))
             throw ApiProblems.notFound("speaker");
         return ResponseEntity.noContent().build();
     }

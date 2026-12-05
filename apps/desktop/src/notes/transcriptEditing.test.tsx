@@ -19,14 +19,14 @@ it.each(['en', 'fr'] as const)('edits and renames with unique row names in %s', 
     correctSegment: vi.fn().mockResolvedValue(undefined), renameSpeaker: vi.fn().mockResolvedValue(undefined),
   };
   render(<Notes client={client as unknown as CoreClient} meetingId="meeting1" coreAlive />);
-  fireEvent.click(await screen.findByRole('button', { name: `${editLabel} - Me 00:00` }));
-  expect(screen.getByRole('button', { name: `${editLabel} - Me 00:10` })).toBeDefined();
-  expect(screen.getByRole('button', { name: `${renameLabel} - Me 00:10` })).toBeDefined();
+  fireEvent.click(await screen.findByRole('button', { name: `${editLabel} - Me 00:00 (42)` }));
+  expect(screen.getByRole('button', { name: `${editLabel} - Me 00:10 (43)` })).toBeDefined();
+  expect(screen.getByRole('button', { name: `${renameLabel} - Me 00:10 (43)` })).toBeDefined();
   fireEvent.change(screen.getByRole('textbox', { name: editLabel }), { target: { value: 'Corrected' } });
   fireEvent.click(screen.getByRole('button', { name: saveLabel }));
   await waitFor(() => expect(client.correctSegment).toHaveBeenCalledWith('meeting1', 42, 'Corrected'));
   await waitFor(() => expect(screen.queryByRole('textbox', { name: editLabel })).toBeNull());
-  fireEvent.click(screen.getByRole('button', { name: `${renameLabel} - Me 00:00` }));
+  fireEvent.click(screen.getByRole('button', { name: `${renameLabel} - Me 00:00 (42)` }));
   fireEvent.change(screen.getByRole('textbox', { name: renameLabel }), { target: { value: 'Alice' } });
   fireEvent.click(screen.getByRole('button', { name: saveLabel }));
   await waitFor(() => expect(client.renameSpeaker).toHaveBeenCalledWith('meeting1', 42, 'Alice'));
