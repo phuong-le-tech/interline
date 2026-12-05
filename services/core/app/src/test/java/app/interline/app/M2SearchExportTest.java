@@ -98,6 +98,31 @@ class M2SearchExportTest {
                 });
     }
 
+    @Test void transcriptEditsRejectOversizedValuesAndAcceptLimits() {
+        String path = "/meetings/" + golden.meetingId() + "/segments/1002";
+        assertThat(call(port, "PATCH", path, "{\"text\":\"" + "x".repeat(10_001) + "\"}").status()).isEqualTo(400);
+        assertThat(call(port, "PATCH", path + "/speaker", "{\"label\":\"" + "x".repeat(201) + "\"}").status()).isEqualTo(400);
+        ok(call(port, "PATCH", path, "{\"text\":\"" + "x".repeat(10_000) + "\"}"), "limit text");
+        ok(call(port, "PATCH", path + "/speaker", "{\"label\":\"" + "x".repeat(200) + "\"}"), "limit label");
+    }
+
+    @Test void speakerRenameAppliesToEverySegmentOfItsStream() throws Exception {
+        try (var connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + data.resolve("db.sqlite"));
+             var statement = connection.createStatement()) {
+            statement.executeUpdate("INSERT INTO transcript_segments(meeting_id,speaker_id,agent_seg,start_ms,end_ms,text,model) "
+                    + "SELECT meeting_id,speaker_id,'rename-peer',99999,100000,'Peer','golden' FROM transcript_segments WHERE id=1002");
+        }
+        var store = context.getBean(app.interline.persistence.AiStore.class);
+        var before = store.segments(golden.meetingId());
+        String speaker = before.stream().filter(s -> s.id() == 1002).findFirst().orElseThrow().speaker();
+        var sameStream = before.stream().filter(s -> s.speaker().equals(speaker)).map(s -> s.id()).toList();
+        assertThat(sameStream.size()).isGreaterThan(1);
+        ok(call(port, "PATCH", "/meetings/" + golden.meetingId() + "/segments/1002/speaker", "{\"label\":\"Alice\"}"), "rename");
+        assertThat(store.segments(golden.meetingId())).allSatisfy(segment ->
+                assertThat(segment.speaker()).isEqualTo(sameStream.contains(segment.id()) ? "Alice" :
+                        before.stream().filter(s -> s.id() == segment.id()).findFirst().orElseThrow().speaker()));
+    }
+
     @Test void AC17_search_noMatchGivesAnEmptyResultList() {
         assertThat(results("zzzabsentzzz")).isEmpty();
     }
