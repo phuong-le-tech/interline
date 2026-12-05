@@ -171,7 +171,7 @@ class EnhancementRunnerTest {
 
         var result = new EnhancementRunner(llm).run(fullInput());
 
-        assertThat(result.promptVersion()).isEqualTo("enhance/v1");
+        assertThat(result.promptVersion()).isEqualTo("enhance/v2");
         assertThat(result.inputTokens()).isEqualTo(2 * RecordingLlm.INPUT_TOKENS);
         assertThat(result.outputTokens()).isEqualTo(2 * RecordingLlm.OUTPUT_TOKENS);
     }

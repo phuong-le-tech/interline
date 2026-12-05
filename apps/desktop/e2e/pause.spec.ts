@@ -1,0 +1,33 @@
+import { expect, test } from './support/notes-stack';
+
+test('pause freezes the recorder and resumed notes retain the audio timeline', async ({ page, stacks }) => {
+  const stack = await stacks();
+  expect(stack.coreReady, stack.diagnostics()).toBe(true);
+  expect(stack.viteReady, stack.diagnostics()).toBe(true);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Record', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeEnabled();
+  const editor = page.getByRole('textbox', { name: 'Notes', exact: true });
+  await editor.fill('Before pause');
+  await expect.poll(() => stack.query<{ anchor_ms: number }>('SELECT anchor_ms FROM note_blocks WHERE plain_text=?', 'Before pause').length).toBe(1);
+  const before = stack.query<{ anchor_ms: number }>('SELECT anchor_ms FROM note_blocks WHERE plain_text=?', 'Before pause')[0].anchor_ms;
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect(page.getByText('Paused - no audio is captured', { exact: true })).toBeVisible();
+  const timer = page.getByLabel('Recording time', { exact: true });
+  const pausedTime = await timer.textContent();
+  await page.waitForTimeout(1500);
+  await expect(timer).toHaveText(pausedTime!);
+  await page.getByRole('button', { name: 'Resume', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeEnabled();
+  await editor.press('End');
+  await editor.press('Enter');
+  await page.keyboard.type('After resume');
+  await expect.poll(() => stack.query<{ anchor_ms: number }>('SELECT anchor_ms FROM note_blocks WHERE plain_text=?', 'After resume').length).toBe(1);
+  const after = stack.query<{ anchor_ms: number }>('SELECT anchor_ms FROM note_blocks WHERE plain_text=?', 'After resume')[0].anchor_ms;
+  const resume = stack.query<{ at_ms: number }>("SELECT at_ms FROM timeline_markers WHERE kind='resume'")[0].at_ms;
+  expect(after).toBeGreaterThanOrEqual(resume);
+  expect(after - before).toBeGreaterThanOrEqual(1500);
+  await page.getByRole('button', { name: 'Finish', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Record', exact: true })).toBeEnabled();
+});

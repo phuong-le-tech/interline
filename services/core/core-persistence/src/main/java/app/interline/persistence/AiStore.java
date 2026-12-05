@@ -32,7 +32,12 @@ public final class AiStore {
                          Integer inputTokens, Integer outputTokens, String status, Double costEstimateUsd) { }
 
     /** An addition under a user block ({@code parentId}) or, with a null parent, an "other point". */
-    public record AdditionWrite(String parentId, String text, List<Long> sources) { }
+    /** {@code role} is null for an addition or an other point, {@code "summary"} for the meeting summary. */
+    public record AdditionWrite(String parentId, String text, List<Long> sources, String role) {
+        public AdditionWrite(String parentId, String text, List<Long> sources) {
+            this(parentId, text, sources, null);
+        }
+    }
 
     public record ActionWrite(String text, String owner, String dueDate, Long sourceSegmentId) { }
 
@@ -44,6 +49,16 @@ public final class AiStore {
                         + "WHERE t.meeting_id = ? ORDER BY t.start_ms, t.id").param(meetingId)
                 .query((rs, row) -> new SegmentRow(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getString(4),
                         rs.getInt(5) != 0)).list());
+    }
+
+    public boolean correctSegment(String meetingId, long id, String text) {
+        return database.write(db -> db.sql("UPDATE transcript_segments SET original_text = COALESCE(original_text, text), text = ? WHERE meeting_id = ? AND id = ?")
+                .params(text, meetingId, id).update() == 1);
+    }
+
+    public boolean renameSpeaker(String meetingId, long segmentId, String label) {
+        return database.write(db -> db.sql("UPDATE speakers SET label = ? WHERE meeting_id = ? AND id = (SELECT speaker_id FROM transcript_segments WHERE meeting_id = ? AND id = ?)")
+                .params(label, meetingId, meetingId, segmentId).update() == 1);
     }
 
     public Optional<String> meetingLanguage(String meetingId) {
@@ -92,6 +107,11 @@ public final class AiStore {
                         + "status, cost_estimate_usd FROM ai_runs WHERE meeting_id = ? ORDER BY started_at, id").param(meetingId)
                 .query((rs, row) -> new RunRow(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
                         rs.getString(5), nullableInt(rs, 6), nullableInt(rs, 7), rs.getString(8), nullableDouble(rs, 9))).list());
+    }
+
+    public boolean updateActionStatus(String meetingId, String actionId, String status) {
+        return database.write(db -> db.sql("UPDATE action_items SET status = ? WHERE meeting_id = ? AND id = ?")
+                .params(status, meetingId, actionId).update() == 1);
     }
 
     public List<ActionRow> actions(String meetingId) {
@@ -150,9 +170,9 @@ public final class AiStore {
         }
         String id = UuidV7.next(nowMs);
         db.sql("INSERT INTO note_blocks(id, meeting_id, parent_id, position, kind, origin, content, plain_text, ai_run_id, "
-                        + "ai_state, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                        + "ai_state, ai_role, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
                 .params(id, meetingId, addition.parentId(), position, KIND_PARAGRAPH, ORIGIN_AI, addition.text(),
-                        addition.text(), runId, NoteStore.STATE_PROPOSED, nowMs, nowMs).update();
+                        addition.text(), runId, NoteStore.STATE_PROPOSED, addition.role(), nowMs, nowMs).update();
         for (long source : addition.sources()) {
             db.sql("INSERT OR IGNORE INTO block_sources(block_id, segment_id) VALUES (?, ?)").params(id, source).update();
         }

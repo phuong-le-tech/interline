@@ -51,6 +51,22 @@ class M2EnhanceTest {
         stub.close();
     }
 
+    @Test void actionStatusIsScopedAndValidated() {
+        provider(port, stub, Map.of());
+        enhanceWith(golden.reply());
+        String path = "/meetings/" + meeting + "/actions";
+        String id = ok(call(port, "GET", path, null), "actions").json().get(0).path("id").asText();
+        assertThat(call(port, "PATCH", path + "/" + id, Map.of("status", "invalid")).status()).isEqualTo(400);
+        assertThat(call(port, "PATCH", path + "/missing", Map.of("status", "done")).status()).isEqualTo(404);
+        seedMeeting(data, golden(2));
+        assertThat(call(port, "PATCH", "/meetings/" + golden(2).meetingId() + "/actions/" + id,
+                Map.of("status", "done")).status()).isEqualTo(404);
+        for (String status : List.of("done", "dismissed", "open")) {
+            ok(call(port, "PATCH", path + "/" + id, Map.of("status", status)), "update action");
+            assertThat(ok(call(port, "GET", path, null), "actions").json().get(0).path("status").asText()).isEqualTo(status);
+        }
+    }
+
     // ---- helpers ------------------------------------------------------------------------------------------------
 
     private JsonNode enhanceWith(String... replies) {
@@ -360,6 +376,19 @@ class M2EnhanceTest {
         assertThat(userBlocks()).hasSize(3);
     }
 
+    @Test void summary_isStoredAsACitedAiBlockWithTheSummaryRole() {
+        provider(port, stub, Map.of());
+        enhanceWith("{\"blocks\":[],\"other_points\":[],\"action_items\":[],"
+                + "\"summary\":{\"text\":\"Le budget T3 est valide.\",\"sources\":[1002]}}");
+
+        List<JsonNode> summaries = blocksOf(blocks(port, meeting), "ai").stream()
+                .filter(b -> b.path("ai_role").asText().equals("summary")).toList();
+        assertThat(summaries).hasSize(1);
+        assertThat(summaries.get(0).path("plain_text").asText()).isEqualTo("Le budget T3 est valide.");
+        assertThat(summaries.get(0).path("sources").get(0).asLong()).isEqualTo(1002L);
+        assertThat(userBlocks()).hasSize(3);
+    }
+
     // ---- AC10 ---------------------------------------------------------------------------------------------------
 
     @Test void AC10_windowed_smallContextTokensMeansOneCallPerBlockPlusOneForOtherPoints() {
@@ -399,7 +428,7 @@ class M2EnhanceTest {
         assertThat(runs).singleElement().satisfies(run -> {
             assertThat(run.get("provider_id")).isEqualTo(providerId);
             assertThat(run.get("model")).isEqualTo("stub-model");
-            assertThat(run.get("prompt_version")).isEqualTo("enhance/v1");
+            assertThat(run.get("prompt_version")).isEqualTo("enhance/v2");
             assertThat(((Number) run.get("input_tokens")).intValue()).isEqualTo(FakeOpenAi.PROMPT_TOKENS);
             assertThat(((Number) run.get("output_tokens")).intValue()).isEqualTo(FakeOpenAi.COMPLETION_TOKENS);
             assertThat(run.get("status")).isEqualTo("ok");
@@ -407,7 +436,7 @@ class M2EnhanceTest {
         });
         JsonNode listed = ok(call(port, "GET", "/meetings/" + meeting + "/ai-runs", null), "ai-runs").json().get(0);
         assertThat(listed.path("kind").asText()).isEqualTo("enhance");
-        assertThat(listed.path("prompt_version").asText()).isEqualTo("enhance/v1");
+        assertThat(listed.path("prompt_version").asText()).isEqualTo("enhance/v2");
         assertThat(listed.path("cost_estimate_usd").asDouble()).isCloseTo(0.006, within(1e-9));
     }
 

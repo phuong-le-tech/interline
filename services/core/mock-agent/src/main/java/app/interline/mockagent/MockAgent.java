@@ -91,6 +91,7 @@ public final class MockAgent {
         switch (message.type()) {
             case "session.start" -> startSession(message);
             case "session.stop" -> stopSession(message);
+            case "session.pause", "session.resume" -> pauseOrResume(message);
             case "permission.status", "permission.request" -> answerPermissions(message);
             case "transcribe.file" -> transcribeFile(message);
             case "calendar.query" -> answerCalendar(message);
@@ -125,7 +126,7 @@ public final class MockAgent {
                     error("permission_missing", "fatal", "System audio permission denied", sessionId)));
             return;
         }
-        if (playback != null && playback.isAlive()) {
+        if (run != null) {
             connection.send(ControlMessage.response(request.id(), "error",
                     error("invalid_request", "warn", "A session is already running", sessionId)));
             return;
@@ -156,14 +157,36 @@ public final class MockAgent {
         long[] next = {resume.path("next_seq").path("mic").asLong(), resume.path("next_seq").path("system").asLong()};
         long[] done = {resume.path("stt_done_until_sample").path("mic").asLong(),
                 resume.path("stt_done_until_sample").path("system").asLong()};
-        return new CaptureRun.ResumeRequest(next, done);
+        long[] samples = {resume.path("next_sample").path("mic").asLong(next[0] * CaptureRun.FRAME_SAMPLES),
+                resume.path("next_sample").path("system").asLong(next[1] * CaptureRun.FRAME_SAMPLES)};
+        return new CaptureRun.ResumeRequest(next, done, samples);
     }
 
     private void stopSession(ControlMessage request) throws IOException {
         long[] lastSeq = stopPlayback();
+        run = null;
         ObjectNode body = ControlMessage.nodes().objectNode().put("session_id", request.body().path("session_id").asText());
         body.putObject("final_seq").put("mic", lastSeq[0]).put("system", lastSeq[1]);
         connection.send(ControlMessage.response(request.id(), "session.stopped", body));
+    }
+
+    private void pauseOrResume(ControlMessage request) throws IOException {
+        String id = request.body().path("session_id").asText();
+        boolean pause = request.type().equals("session.pause");
+        if (request.id() == null || !request.body().path("session_id").isTextual()
+                || run == null || !run.sessionId().equals(id) || run.paused() == pause) {
+            connection.send(ControlMessage.response(request.id(), "error", error("invalid_request", "warn", "Invalid session state", id)));
+            return;
+        }
+        if (pause) {
+            long atMs = run.pause();
+            connection.send(ControlMessage.response(request.id(), "session.paused",
+                    ControlMessage.nodes().objectNode().put("session_id", id).put("at_ms", atMs)));
+        } else synchronized (run) {
+            long atMs = run.resume();
+            connection.send(ControlMessage.response(request.id(), "session.resumed",
+                    ControlMessage.nodes().objectNode().put("session_id", id).put("at_ms", atMs)));
+        }
     }
 
     /** The mock never prompts: both permissions are simply reported, mirroring the status query. */
@@ -268,6 +291,8 @@ public final class MockAgent {
                     error("invalid_request", "warn", "Cannot read import file: " + e.getMessage(), null)));
             return;
         }
+        connection.send(ControlMessage.event("transcribe.file.started", ControlMessage.nodes().objectNode()
+                .put("job_id", jobId).put("duration_samples", durationSamples)));
         List<Region> regions = FileImport.regionsFor(script, stream, durationSamples);
         for (Region region : regions) {
             ObjectNode body = ControlMessage.nodes().objectNode().put("session_id", jobId).put("stream", stream)

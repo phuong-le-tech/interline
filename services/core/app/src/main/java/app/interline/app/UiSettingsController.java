@@ -29,11 +29,13 @@ class UiSettingsController {
 
     @GetMapping("/ui") Map<String, Object> preferences() {
         return Map.of("onboarding_done", "true".equals(settings.uiPreference("onboarding.done", "false")),
-                "language", settings.uiPreference("ui.language", ""));
+                "language", settings.uiPreference("ui.language", ""),
+                "stt_language", settings.uiPreference("stt.language", properties.stt().language()),
+                "auto_enhance", "true".equals(settings.uiPreference("auto.enhance", "false")));
     }
 
     @PutMapping("/ui") Map<String, Object> save(@RequestBody Map<String, Object> request) {
-        if (!Set.of("onboarding_done", "language").containsAll(request.keySet())) throw ApiProblems.badRequest("unknown UI preference");
+        if (!Set.of("onboarding_done", "language", "stt_language", "auto_enhance").containsAll(request.keySet())) throw ApiProblems.badRequest("unknown UI preference");
         JsonBody body = new JsonBody(request);
         Map<String, String> values = new LinkedHashMap<>();
         if (body.has("onboarding_done")) {
@@ -42,6 +44,16 @@ class UiSettingsController {
             values.put("onboarding.done", done.toString());
         }
         if (body.has("language")) values.put("ui.language", body.requiredChoice("language", Set.of("fr", "en")));
+        if (body.has("stt_language")) {
+            String language = body.requiredText("stt_language");
+            if (!language.equals("auto") && !language.matches("[a-z]{2,3}")) throw ApiProblems.badRequest("invalid STT language");
+            values.put("stt.language", language);
+        }
+        if (body.has("auto_enhance")) {
+            Boolean enabled = body.optionalFlag("auto_enhance");
+            if (enabled == null) throw ApiProblems.badRequest("auto_enhance must be boolean");
+            values.put("auto.enhance", enabled.toString());
+        }
         settings.saveUiPreferences(values, clock.millis());
         return preferences();
     }

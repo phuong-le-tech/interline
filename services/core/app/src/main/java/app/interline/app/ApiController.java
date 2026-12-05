@@ -28,9 +28,11 @@ class ApiController {
     private final EventBus events;
     private final ModelService models;
     private final InterlineProperties properties;
+    private final app.interline.persistence.SettingsStore settings;
 
     ApiController(RecordingService recording, DurableCaptureIngest ingest, EventBus events, ModelService models,
-                  InterlineProperties properties) {
+                  InterlineProperties properties, app.interline.persistence.SettingsStore settings) {
+        this.settings = settings;
         this.models = models;
         this.recording = recording;
         this.ingest = ingest;
@@ -47,10 +49,21 @@ class ApiController {
 
     record TranscriptLine(long id, String stream, String seg, String speaker, long startMs, long endMs, String text) { }
 
+    @PostMapping("/meetings/import")
+    ResponseEntity<Map<String, String>> importAudio(
+            @org.springframework.web.bind.annotation.RequestParam("filename") String filename,
+            jakarta.servlet.http.HttpServletRequest request) throws java.io.IOException {
+        String id = call(() -> {
+            try { return recording.importAudio(filename, request.getInputStream()); }
+            catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+        });
+        return ResponseEntity.accepted().body(Map.of("id", id));
+    }
+
     @PostMapping("/recording/start")
     StartedRecording start(@RequestBody(required = false) StartRequest request) {
         String requested = request != null ? request.language() : null;
-        String effective = requested != null ? requested : properties.stt().language();
+        String effective = requested != null ? requested : settings.uiPreference("stt.language", properties.stt().language());
         return new StartedRecording(call(() -> recording.start(effective, request == null ? null : request.meetingId())));
     }
 
@@ -58,6 +71,18 @@ class ApiController {
     Map<String, String> stop() {
         call(() -> { recording.stop(); return null; });
         return Map.of("status", "stopping");
+    }
+
+    @PostMapping("/recording/pause")
+    Map<String, String> pause() {
+        call(() -> { recording.pause(); return null; });
+        return Map.of("status", "pausing");
+    }
+
+    @PostMapping("/recording/resume")
+    Map<String, String> resume() {
+        call(() -> { recording.resume(); return null; });
+        return Map.of("status", "resuming");
     }
 
     @GetMapping("/meetings")

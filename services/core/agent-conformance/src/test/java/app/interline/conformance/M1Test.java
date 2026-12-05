@@ -27,6 +27,75 @@ class M1Test {
     private static final int SAMPLES = 128000;
     @TempDir Path work;
 
+    @Test void pauseStopsAudioAndResumeKeepsSequenceWithTimelineDiscontinuity() throws Exception {
+        try (Peer p = connected()) {
+            p.start(50);
+            Audio before = p.nextAudio();
+            p.send("c-pause", "session.pause", null, obj().put("session_id", SESSION));
+            Packet paused = p.match(e -> e.type().equals("session.paused") || e.type().equals("error"), 3000);
+            assertThat(paused.type()).isEqualTo("session.paused");
+            assertThat(paused.json.path("re").asText()).isEqualTo("c-pause");
+            long[] lastSeq = {-1, -1};
+            long[] lastSample = {-1600, -1600};
+            for (Packet packet : p.history) if (packet.kind == 2) {
+                Audio audio = packet.audio();
+                lastSeq[audio.stream] = audio.seq;
+                lastSample[audio.stream] = audio.sample;
+            }
+            assertThat(p.collect(600)).noneMatch(e -> e.kind == 2 || e.type().equals("level"));
+            p.send("c-resume", "session.resume", null, obj().put("session_id", SESSION));
+            Packet resumed = p.until("session.resumed", 3000);
+            assertThat(resumed.json.path("re").asText()).isEqualTo("c-resume");
+            for (int stream = 0; stream < 2; stream++) {
+                Audio after = p.nextAudio();
+                assertThat(after.flags & 2).isEqualTo(2);
+                assertThat(after.sample - after.seq * 1600).isGreaterThanOrEqualTo(8000);
+                assertThat(after.seq).isGreaterThanOrEqualTo(before.seq);
+                assertThat(after.seq).isEqualTo(lastSeq[after.stream] + 1);
+                assertThat(after.sample - lastSample[after.stream]).isGreaterThanOrEqualTo(9600);
+            }
+            p.send("c-stop", "session.stop", null, obj().put("session_id", SESSION));
+            p.until("session.stopped", 3000);
+            p.shutdown();
+        }
+    }
+
+    @Test void pauseStillAcknowledgesWhenDeliveryWindowIsFullAndStopWorksWhilePaused() throws Exception {
+        try (Peer p = connectedWithoutModel()) {
+            // No model: this checks the pause and stop protocol. With a model, stop drains Whisper, and a CI VM without a GPU
+            // never finished that first Metal decode in time; Whisper itself is covered by the STT tests of this class.
+            p.start(1);
+            p.nextAudio();
+            p.send("c-pause", "session.pause", null, obj().put("session_id", SESSION));
+            Packet paused = p.match(e -> e.type().equals("session.paused") || e.type().equals("error"), 3000);
+            assertThat(paused.type()).isEqualTo("session.paused");
+            assertThat(p.collect(300)).noneMatch(e -> e.kind == 2);
+            p.send("c-stop", "session.stop", null, obj().put("session_id", SESSION));
+            p.until("session.stopped", 3000);
+            p.shutdown();
+        }
+    }
+
+    @Test void crashResumeRetainsNextSampleOffsetEvenWithoutUnacknowledgedSpoolAudio() throws Exception {
+        try (Peer p = connected()) {
+            ObjectNode resume = obj();
+            resume.putArray("previous_spool_dirs");
+            resume.putObject("acked").put("mic", 1).put("system", 1);
+            resume.putObject("next_seq").put("mic", 2).put("system", 2);
+            resume.putObject("next_sample").put("mic", 35200).put("system", 35200);
+            resume.putObject("stt_done_until_sample").put("mic", 35200).put("system", 35200);
+            p.start(50, resume);
+            for (int stream = 0; stream < 2; stream++) {
+                Audio audio = p.nextAudio();
+                assertThat(audio.seq).isEqualTo(2);
+                assertThat(audio.sample).isEqualTo(35200);
+            }
+            p.send("c-stop", "session.stop", null, obj().put("session_id", SESSION));
+            p.until("session.stopped", 3000);
+            p.shutdown();
+        }
+    }
+
     @Test void AC4_contract_helloWithinOneSecondHasVersionIdentityAndCapabilities() throws Exception {
         try (Peer p = launch()) {
             Packet hello = p.next(1000);
@@ -235,7 +304,7 @@ class M1Test {
     }
 
     @ParameterizedTest(name = "AC4_contract_unsupported_{0}")
-    @ValueSource(strings = {"future.request", "session.pause", "session.resume"})
+    @ValueSource(strings = {"future.request", "future.session.pause", "future.session.resume"})
     void AC4_contract_unknownRequestIsCorrelatedUnsupportedMessageAndSessionSurvives(String type) throws Exception {
         try (Peer p = connected()) {
             p.send("c-unknown", type, null, obj().put("future_field", true));
@@ -245,6 +314,31 @@ class M1Test {
             assertThat(e.body().path("severity").asText()).isEqualTo("warn");
             p.start(50);
             assertThat(p.nextAudio().seq).isZero();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"session.pause", "session.resume"})
+    void pauseAndResumeRejectUnknownSessionsWithoutChangingCapture(String type) throws Exception {
+        try (Peer p = connected()) {
+            p.send("c-invalid", type, null, obj().put("session_id", "missing"));
+            Packet error = p.until("error", 2000);
+            assertThat(error.json.path("re").asText()).isEqualTo("c-invalid");
+            assertThat(error.body().path("code").asText()).isEqualTo("invalid_request");
+            assertThat(error.body().path("severity").asText()).isEqualTo("warn");
+            p.start(50);
+            assertThat(p.nextAudio().seq).isZero();
+        }
+    }
+
+    @Test void pauseWithoutRequestIdIsRejectedAndCaptureContinues() throws Exception {
+        try (Peer p = connected()) {
+            p.start(50);
+            p.send(null, "session.pause", null, obj().put("session_id", SESSION));
+            Packet error = p.until("error", 2000);
+            assertThat(error.body().path("code").asText()).isEqualTo("invalid_request");
+            assertThat(p.nextAudio().seq).isNotNegative();
+            p.shutdown();
         }
     }
 
@@ -421,21 +515,32 @@ class M1Test {
         return (short) Math.round(6000 * Math.sin(2 * Math.PI * (channel == 0 ? 440 : 660) * sample / 16000));
     }
     private ObjectNode stt() {
+        return stt(true);
+    }
+    private ObjectNode stt(boolean withModel) {
         ObjectNode stt = obj().put("partials", true).put("language", "en").put("min_silence_ms", 500).put("max_chunk_s", 30).put("overlap_ms", 500);
         stt.putArray("target_chunk_s").add(5).add(15);
         // Optional real-model inputs are caller supplied, never fake model files.
-        for (String key : List.of("model_path", "model_sha256", "vad_model_path")) {
+        for (String key : withModel ? List.of("model_path", "model_sha256", "vad_model_path") : List.<String>of()) {
             String value = System.getProperty("interline.conformance." + key);
             if (value != null) stt.put(key, value);
         }
         return stt;
     }
     private Peer connected(String... extraArgs) throws Exception {
-        Peer p = launch(extraArgs);
+        return handshake(launch(true, extraArgs));
+    }
+    private Peer connectedWithoutModel() throws Exception {
+        return handshake(launch(false));
+    }
+    private Peer handshake(Peer p) throws Exception {
         try { p.ackHello(p.next(1000)); return p; }
         catch (Throwable e) { p.close(); throw e; }
     }
     private Peer launch(String... extraArgs) throws Exception {
+        return launch(true, extraArgs);
+    }
+    private Peer launch(boolean withModel, String... extraArgs) throws Exception {
         Path wav = work.resolve("input.wav"), script = work.resolve("script.json");
         if (!Files.exists(wav)) {
             ByteBuffer data = ByteBuffer.allocate(44 + SAMPLES * 4).order(ByteOrder.LITTLE_ENDIAN);
@@ -464,10 +569,11 @@ class M1Test {
         if (!args.isArray()) throw new IllegalArgumentException("agentArgs must be a JSON string array");
         for (JsonNode arg : args) {
             if (!arg.isTextual()) throw new IllegalArgumentException("agentArgs entries must be strings");
+            if (!withModel && arg.asText().matches("--(vad-)?model=.*")) continue;
             command.add(arg.asText().replace("{wav}", wav.toString()).replace("{script}", script.toString()).replace("{work}", work.toString()));
         }
         command.addAll(List.of(extraArgs));
-        return new Peer(command, mock);
+        return new Peer(command, mock, withModel);
     }
 
     private record Audio(int stream, int flags, int reserved, long seq, long sample, long host, byte[] pcm) { }
@@ -490,8 +596,10 @@ class M1Test {
         final List<Packet> history = new ArrayList<>();
         final Object eof = new Object();
         final Path stderr;
-        Peer(List<String> command, boolean mock) throws Exception {
+        private final boolean withModel;
+        Peer(List<String> command, boolean mock, boolean withModel) throws Exception {
             this.mock = mock;
+            this.withModel = withModel;
             stderr = work.resolve("agent-stderr.log");
             spawned = System.nanoTime();
             process = new ProcessBuilder(command).redirectError(stderr.toFile()).start();
@@ -553,10 +661,14 @@ class M1Test {
             send(null, "hello.ack", hello.json.path("id").asText(), obj().put("protocol", 1).put("core_version", "conformance"));
         }
         void start(int window) throws Exception {
+            start(window, null);
+        }
+        void start(int window, ObjectNode resume) throws Exception {
             ObjectNode body = obj().put("session_id", SESSION).put("spool_dir", Files.createDirectories(work.resolve("spool")).toString());
             body.putArray("streams").add("mic").add("system");
             body.putObject("audio").put("sample_rate", 16000).put("format", "s16le").put("channels", 1).put("chunk_ms", 100).put("window", window);
-            body.putNull("resume"); body.set("stt", stt());
+            if (resume == null) body.putNull("resume"); else body.set("resume", resume);
+            body.set("stt", stt(withModel));
             send("c-start", "session.start", null, body);
             Packet started = match(e -> e.type().equals("session.started") || e.type().equals("error"), 3000);
             assertThat(started.type()).isEqualTo("session.started");

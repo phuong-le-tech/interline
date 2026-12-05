@@ -76,6 +76,7 @@
   --space-9: 48px;
 
   /* Shape and depth */
+  --radius-none: 0px;
   --radius-control: 8px;
   --radius-surface: 12px;
   --radius-pill: 999px;

@@ -30,26 +30,44 @@ public final class OrphanRecovery {
     private static final Pattern SPOOL_FILE = Pattern.compile("(mic|system)-(\\d+)-(\\d+)\\.wav");
     private static final int WAV_HEADER_BYTES = 44;
     private static final int FRAME_BYTES = 3200;
-    private static final long FRAME_MS = 100;
     private static final String CORE_CRASH = "core_crash";
 
     private record SpoolSpan(StreamKind stream, long firstSeq, long firstSample, Path file) { }
 
     private final DurableCaptureIngest ingest;
     private final CaptureStore store;
+    private final Path audioRoot;
     private final Path spoolRoot;
     private final Path recoveryRoot;
 
     public OrphanRecovery(DurableCaptureIngest ingest, Path dataDirectory) {
         this.ingest = ingest;
         this.store = ingest.store();
+        this.audioRoot = dataDirectory.resolve("audio");
         this.spoolRoot = dataDirectory.resolve("spool");
         this.recoveryRoot = dataDirectory.resolve("recovery");
     }
 
     /** Repairs every orphaned meeting; safe to call again, a repaired meeting is no longer an orphan. */
     public void run() {
-        for (String meetingId : store.meetingsWithStatus(MeetingStatus.RECORDING, MeetingStatus.DEGRADED)) {
+        for (String id : store.meetingsWithStatus(MeetingStatus.PROCESSING)) {
+            store.endRun(id, CORE_CRASH, System.currentTimeMillis());
+            store.addGapMarker(id, 0, "Processing interrupted by a core crash; import the audio again");
+            store.setStatus(id, MeetingStatus.FAILED, System.currentTimeMillis());
+        }
+        // Uploads can outlive a crash before their meeting is committed.
+        if (Files.isDirectory(audioRoot) && !Files.isSymbolicLink(audioRoot)) {
+            try (var directories = Files.list(audioRoot)) {
+                for (Path directory : directories.filter(p -> Files.isDirectory(p) && !Files.isSymbolicLink(p)).toList()) {
+                    String id = directory.getFileName().toString();
+                    if (!id.matches("[A-Za-z0-9_-]+") || store.findMeeting(id).isPresent()) continue;
+                    if (Files.exists(directory.resolve("source.wav")) || Files.exists(directory.resolve("source.mp3"))
+                            || Files.exists(directory.resolve("source.m4a")))
+                        new app.interline.persistence.AudioStore(audioRoot).deleteMeeting(id);
+                }
+            } catch (IOException e) { throw new UncheckedIOException("Cannot clean interrupted audio uploads", e); }
+        }
+        for (String meetingId : store.meetingsWithStatus(MeetingStatus.RECORDING, MeetingStatus.PAUSED, MeetingStatus.DEGRADED)) {
             try {
                 recover(meetingId);
             } catch (IOException | RuntimeException e) {
@@ -65,8 +83,8 @@ public final class OrphanRecovery {
     private void recover(String meetingId) throws IOException {
         long now = System.currentTimeMillis();
         for (SpoolSpan span : spoolSpans(meetingId)) importSpan(meetingId, span);
-        long resumeAtMs = (Math.min(ingest.watermark(meetingId, StreamKind.MIC),
-                ingest.watermark(meetingId, StreamKind.SYSTEM)) + 1) * FRAME_MS;
+        long resumeAtMs = Math.min(ingest.nextSample(meetingId, StreamKind.MIC),
+                ingest.nextSample(meetingId, StreamKind.SYSTEM)) / 16;
         if (store.gapMarkerCount(meetingId) == 0) store.addGapMarker(meetingId, resumeAtMs, "app_crash");
         store.endRun(meetingId, CORE_CRASH, now);
         store.setStatus(meetingId, MeetingStatus.RECOVERED, now);

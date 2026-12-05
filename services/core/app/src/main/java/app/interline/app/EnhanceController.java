@@ -6,6 +6,7 @@ import app.interline.persistence.AiStore.RunRow;
 import app.interline.persistence.CaptureStore;
 import app.interline.persistence.TemplateStore;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -67,6 +68,16 @@ class EnhanceController {
     List<Map<String, Object>> actions(@PathVariable("meetingId") String meetingId) {
         requireMeeting(meetingId);
         return ai.actions(meetingId).stream().map(EnhanceController::view).toList();
+    }
+
+    @PatchMapping("/meetings/{meetingId}/actions/{actionId}")
+    Map<String, Object> updateAction(@PathVariable("meetingId") String meetingId,
+                                     @PathVariable("actionId") String actionId,
+                                     @RequestBody Map<String, Object> request) {
+        requireMeeting(meetingId);
+        String status = new JsonBody(request).requiredChoice("status", java.util.Set.of("open", "done", "dismissed"));
+        if (!ai.updateActionStatus(meetingId, actionId, status)) throw ApiProblems.notFound("action");
+        return Map.of("id", actionId, "status", status);
     }
 
     @GetMapping("/meetings/{meetingId}/ai-runs")

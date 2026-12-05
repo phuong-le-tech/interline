@@ -54,6 +54,7 @@ test('AC12_live - the same partial transcript row becomes final without duplicat
     await openDesktop(page, stack);
     await page.getByRole('button', { name: 'Record', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByRole('button', { name: 'Show transcript', exact: true }).click();
     const transcript = page.getByRole('list', { name: 'Transcript', exact: true });
     // aria-busy communicates the partial state without relying on a CSS class.
     const partial = transcript.getByRole('listitem').filter({ hasText: /\bMe\b/ })
@@ -89,11 +90,12 @@ test('AC12_live - a real MockAgent crash shows Capture restarting and recovers',
       timeout: 8_000,
     }).toContain('capture agent down (agent_exited)');
     await expect(page.getByRole('status')).toHaveText('recording');
+    await page.getByRole('button', { name: 'Show transcript', exact: true }).click();
     const transcript = page.getByRole('list', { name: 'Transcript', exact: true });
     await expect(transcript.getByRole('listitem').filter({ hasText: /\bMe\b/ }).first()).toBeVisible();
     await expect(transcript.getByRole('listitem').filter({ hasText: /\bThem\b/ }).first()).toBeVisible();
     await expect(page.getByRole('alert').filter({ hasText: 'Capture restarting' })).toBeHidden();
-    await page.getByRole('button', { name: 'Stop', exact: true }).click();
+    await page.getByRole('button', { name: 'Finish', exact: true }).click();
     await expect(page.getByRole('status')).toHaveText('done');
   }, async (body) => { await info.attach('m1-stack', { body, contentType: 'text/plain' }); });
 });

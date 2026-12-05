@@ -29,11 +29,13 @@ export function useI18n() {
 }
 
 const ERROR_KEYS: Record<string, MessageKey> = {
+  import_failed: 'import_failed',
   no_provider: 'error_no_provider', secret_store_unavailable: 'error_secret_store',
   calendar_not_configured: 'error_calendar_missing', calendar_fetch_failed: 'error_calendar_fetch',
   meeting_not_deletable: 'error_meeting_busy', meeting_not_restorable: 'error_meeting_restore',
   invalid_request: 'error_invalid_request', not_found: 'error_not_found',
   model_missing: 'error_model_missing', permission_missing: 'error_permission_missing',
+  capture_control_failed: 'error_capture_control', capture_control_timeout: 'error_capture_control_timeout',
   invalid_output: 'invalid_format', clipboard_failed: 'clipboard_error', notes_save_failed: 'save_failed',
   model_checksum_failed: 'error_model_checksum', model_disk_full: 'error_model_disk',
 };

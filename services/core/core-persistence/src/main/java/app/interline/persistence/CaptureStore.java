@@ -149,6 +149,11 @@ public final class CaptureStore {
         });
     }
 
+    public void addPauseMarker(String meetingId, long atMs, boolean paused) {
+        database.write(db -> db.sql("INSERT INTO timeline_markers(meeting_id, at_ms, kind) VALUES (?, ?, ?)")
+                .params(meetingId, atMs, paused ? "pause" : "resume").update());
+    }
+
     public void addGapMarker(String meetingId, long atMs, String detail) {
         database.write(db -> db.sql("INSERT INTO timeline_markers(meeting_id, at_ms, kind, detail) VALUES (?, ?, 'gap', ?)")
                 .params(meetingId, atMs, detail).update());

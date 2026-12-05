@@ -74,7 +74,10 @@ test.describe('design capture', () => {
     a.seed();
     await a.configureProvider();
     await a.putNotes();
-    a.model!.reply = a.reply;
+    // The capture shows the enhance/v2 summary too; the golden reply predates it, so one cited sentence is added here.
+    const reply = JSON.parse(a.reply) as Record<string, unknown> & { other_points?: { sources: number[] }[] };
+    const cite = reply.other_points?.[0]?.sources ?? [];
+    a.model!.reply = JSON.stringify({ ...reply, summary: { text: 'Le budget T3 est valide, la sortie est decalee au 15 decembre.', sources: cite } });
     await a.api('POST', '/meetings', { title: a.meeting.title }); // a related meeting, so the brief has something to show
     const ics = await icsServer();
     await page.goto('/');
@@ -127,7 +130,7 @@ test.describe('design capture', () => {
     });
     await step('enhanced', async () => {
       await click(page, 'Enhance');
-      await expect(page.locator('[data-origin="ai"]')).toHaveCount(4);
+      await expect(page.locator('[data-origin="ai"]')).toHaveCount(5); // 4 golden blocks + the summary added above
       await shot(page, '09-note-enhanced-proposed', { narrowToo: true });
     });
     await step('accepted', async () => {
@@ -205,9 +208,11 @@ test.describe('design capture', () => {
     });
     await step('recording', async () => {
       await expect(page.getByRole('status').first()).toHaveText('recording');
-      await expect(page.getByRole('list', { name: 'Transcript' }).getByRole('listitem').first()).toBeVisible({ timeout: 20_000 });
       await page.waitForTimeout(2_000);
-      await shot(page, '34-recording-bar-live-transcript', { narrowToo: true });
+      await shot(page, '34-recording-bar', { narrowToo: true });
+      await page.getByRole('button', { name: 'Show transcript' }).click();
+      await expect(page.getByRole('list', { name: 'Transcript' }).getByRole('listitem').first()).toBeVisible({ timeout: 20_000 });
+      await shot(page, '34-recording-live-transcript');
     });
     await step('capture-restarting', async () => {
       await page.waitForTimeout(500);

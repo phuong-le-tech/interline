@@ -13,6 +13,10 @@ public interface CaptureListener {
     void finalSegment(FinalSegment segment);
     void sessionStopped(String sessionId);
 
+    default void sessionPaused(String sessionId, long atMs) { }
+
+    default void sessionResumed(String sessionId, long atMs) { }
+
     /** Live meter reading, 0..1, roughly ten per second and stream. */
     void level(String sessionId, StreamKind stream, double rms);
 
@@ -26,6 +30,9 @@ public interface CaptureListener {
 
     /** A final segment of an offline import, positioned relative to the start of the imported file. */
     void importedSegment(String jobId, FinalSegment segment);
+
+    /** Validated offline file duration at 16 kHz, before transcription begins. */
+    default void importStarted(String jobId, long durationSamples) { }
 
     void importFinished(String jobId, int segments);
 

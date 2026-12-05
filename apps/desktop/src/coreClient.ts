@@ -39,6 +39,7 @@ export type Block = {
   anchor_ms?: number;
   client_rev: number;
   ai_state?: 'proposed' | 'accepted' | 'edited';
+  ai_role?: 'summary';
   sources: number[];
 };
 
@@ -139,7 +140,7 @@ export async function waitForEndpoint(signal: AbortSignal): Promise<Endpoint | u
 export type AudioRetention = 'after_transcription' | '7d' | '30d' | 'forever';
 export type TrashedMeeting = { id: string; title: string; deletedAt: number; deletionStarted: boolean };
 export type PrivacyItem = { id: string; what: string; when: string; destinationHost: string | null; state: string };
-export type UiPreferences = { onboarding_done: boolean; language: '' | 'en' | 'fr' };
+export type UiPreferences = { onboarding_done: boolean; language: '' | 'en' | 'fr'; stt_language: string; auto_enhance: boolean };
 export type SystemSettings = {
   version: string; ram_bytes: number | null; free_bytes: number; audio_bytes: number; model_bytes: number;
   capabilities?: { capture?: { streams?: string[] }; calendar?: boolean };
@@ -152,7 +153,7 @@ export class CoreClient {
 
   private url(path: string): string {
     const allowed =
-        /^\/(recording\/(start|stop)|settings\/(consent|retention|ui|system|permissions\/(microphone|system_audio|calendar))|privacy|trash(\/[A-Za-z0-9%._~-]+)?|meetings|meetings\/[A-Za-z0-9%._~-]+|meetings\/[A-Za-z0-9%-._~]+\/(restore|consent-ack|transcript|blocks|blocks\/[A-Za-z0-9%-._~]+|blocks\/[A-Za-z0-9%-._~]+\/accept|enhance|enhance\/undo|followup-email|actions|ai-runs|export|brief|brief\/ai)|calendar\/(ics-source|sync|events(\?.*)?|events\/[A-Za-z0-9%-._~]+\/meeting)|search(\?.*)?|templates|providers(\/[A-Za-z0-9%-._~]+(\/(key|test))?)?|models(\/[A-Za-z0-9%._~-]+\/download)?|events)$/;
+        /^\/(recording\/(start|stop|pause|resume)|settings\/(consent|retention|ui|system|permissions\/(microphone|system_audio|calendar))|privacy|trash(\/[A-Za-z0-9%._~-]+)?|meetings|meetings\/import\?filename=[^&]+|meetings\/[A-Za-z0-9%._~-]+|meetings\/[A-Za-z0-9%-._~]+\/(restore|consent-ack|transcript|segments\/[0-9]+(\/speaker)?|blocks|blocks\/[A-Za-z0-9%-._~]+|blocks\/[A-Za-z0-9%-._~]+\/accept|enhance|enhance\/undo|followup-email|actions|actions\/[A-Za-z0-9%._~-]+|ai-runs|export(\?format=markdown&transcript=(true|false))?|brief|brief\/ai)|calendar\/(ics-source|sync|events(\?.*)?|events\/[A-Za-z0-9%-._~]+\/meeting)|search(\?.*)?|templates|providers(\/[A-Za-z0-9%-._~]+(\/(key|test))?)?|models(\/[A-Za-z0-9%._~-]+\/download)?|events)$/;
     if (!allowed.test(path)) {
       throw new Error(`invalid API path: ${path}`);
     }
@@ -188,8 +189,12 @@ export class CoreClient {
     }
   }
 
-  startRecording(meetingId?: string): Promise<{ meetingId: string }> {
-    return this.json('/recording/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ meetingId }) });
+  importAudio(file: File): Promise<{ id: string }> {
+    return this.json(`/meetings/import?filename=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file });
+  }
+
+  startRecording(meetingId?: string, language?: string): Promise<{ meetingId: string }> {
+    return this.json('/recording/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ meetingId, language }) });
   }
 
   consentSettings(): Promise<{ reminder_enabled: boolean }> {
@@ -213,6 +218,10 @@ export class CoreClient {
     return this.empty(`/meetings/${encodeURIComponent(meetingId)}/consent-ack`, { method: 'POST' });
   }
 
+  pauseRecording(): Promise<unknown> { return this.json('/recording/pause', { method: 'POST' }); }
+
+  resumeRecording(): Promise<unknown> { return this.json('/recording/resume', { method: 'POST' }); }
+
   stopRecording(): Promise<unknown> {
     return this.json('/recording/stop', { method: 'POST' });
   }
@@ -229,6 +238,14 @@ export class CoreClient {
 
   meetings(): Promise<Meeting[]> {
     return this.json('/meetings');
+  }
+
+  async correctSegment(meetingId: string, id: number, text: string): Promise<void> {
+    await this.empty(`/meetings/${encodeURIComponent(meetingId)}/segments/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+  }
+
+  async renameSpeaker(meetingId: string, id: number, label: string): Promise<void> {
+    await this.empty(`/meetings/${encodeURIComponent(meetingId)}/segments/${id}/speaker`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label }) });
   }
 
   transcript(meetingId: string): Promise<{ id: number; stream: string; seg: string; speaker: string; startMs: number; endMs: number; text: string; suppressed?: boolean }[]> {
@@ -275,12 +292,18 @@ export class CoreClient {
     return this.json(`/meetings/${encodeURIComponent(meetingId)}/actions`);
   }
 
+  updateAction(meetingId: string, actionId: string, status: 'open' | 'done' | 'dismissed'): Promise<void> {
+    return this.empty(`/meetings/${encodeURIComponent(meetingId)}/actions/${encodeURIComponent(actionId)}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }),
+    });
+  }
+
   aiRuns(meetingId: string): Promise<AiRun[]> {
     return this.json(`/meetings/${encodeURIComponent(meetingId)}/ai-runs`);
   }
 
-  createMeeting(title: string): Promise<{ id: string }> {
-    return this.json('/meetings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title }) });
+  createMeeting(title: string, participants?: { name: string }[]): Promise<{ id: string }> {
+    return this.json('/meetings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, participants }) });
   }
 
   writeBrief(meetingId: string): Promise<AiBrief> {

@@ -27,7 +27,7 @@ export class AudioTestSession {
       let stopRequested = false;
       for (let attempt = 0; ; attempt++) {
         const meeting = (await this.client.meetings()).find((value) => value.id === id);
-        if (!meeting || !['recording', 'degraded', 'processing'].includes(meeting.status)) break;
+        if (!meeting || !['recording', 'paused', 'degraded', 'processing'].includes(meeting.status)) break;
         if (attempt === 100) throw new Error('Audio test has not finished stopping');
         if (meeting.status !== 'processing' && !stopRequested) {
           await this.client.stopRecording();

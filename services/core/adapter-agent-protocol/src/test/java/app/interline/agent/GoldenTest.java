@@ -15,6 +15,19 @@ class GoldenTest {
             "session.start", "session.started", "session.stop", "session.stopped", "audio.chunk", "audio.ack",
             "vad.segment", "stt.final", "error", "shutdown", "shutdown.ok");
 
+    @Test void pauseRequestsAndAcknowledgementsValidateAndRoundTrip() throws Exception {
+        Path file = Path.of(System.getProperty("repo.root")).resolve("protocol/agent/v1/golden/pause/pause.ndjson");
+        List<String> types = new ArrayList<>();
+        for (String line : Files.readAllLines(file)) {
+            JsonNode golden = JSON.readTree(line);
+            assertThat(sharedSchema().validate(golden)).isEmpty();
+            var message = new FrameCodec().decodeControl(JSON.writeValueAsBytes(golden));
+            assertThat(message.body()).isEqualTo(golden.path("body"));
+            types.add(message.type());
+        }
+        assertThat(types).containsExactly("session.pause", "session.paused", "session.resume", "session.resumed");
+    }
+
     @Test void AC3_exactlyFifteenM0TypesHaveGoldenExamples() throws Exception {
         var rows = goldens();
         assertThat(rows).hasSizeGreaterThanOrEqualTo(15);

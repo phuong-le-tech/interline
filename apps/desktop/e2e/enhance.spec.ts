@@ -19,7 +19,7 @@ async function withEnhanced(
   await page.getByRole('list', { name: 'Meetings' }).getByRole('listitem').filter({ hasText: stack.meeting.title })
     .getByRole('button', { name: 'Open notes' }).click();
   await expect(page.getByRole('textbox', { name: 'Notes' })).toBeVisible();
-  await page.getByRole('button', { name: 'Enhance' }).click();
+  await page.getByRole('button', { name: 'Enhance', exact: true }).click();
   await expect(page.locator('[data-origin="ai"]')).toHaveCount(4);
   await body(stack);
 }

@@ -78,6 +78,14 @@ public final class RegionChunker {
     }
 
     public func process(_ frame: AudioFrame) {
+        if frame.flags & FrameFlags.discontinuityBefore != 0 {
+            flush()
+            recent.removeAll()
+            vadCarry.removeAll()
+            recentStart = frame.firstSample
+            vadCarryStart = frame.firstSample
+            notBefore = frame.firstSample
+        }
         let frameEnd = frame.firstSample + UInt64(frame.pcm.count)
         guard frameEnd > notBefore else { return }
         timelineEnd = frameEnd

@@ -19,7 +19,7 @@ public final class NoteStore {
     static final String STATE_ACCEPTED = "accepted";
     static final String STATE_EDITED = "edited";
     private static final String SELECT_BLOCK = "SELECT id, meeting_id, parent_id, position, kind, origin, content, plain_text, "
-            + "anchor_ms, client_rev, ai_state FROM note_blocks ";
+            + "anchor_ms, client_rev, ai_state, ai_role FROM note_blocks ";
 
     private final SqliteDatabase database;
 
@@ -30,7 +30,7 @@ public final class NoteStore {
                              Long anchorMs, long clientRev) { }
 
     public record BlockRow(String id, String meetingId, String parentId, String position, String kind, String origin,
-                           String content, String plainText, Long anchorMs, long clientRev, String aiState) { }
+                           String content, String plainText, Long anchorMs, long clientRev, String aiState, String aiRole) { }
 
     /** {@code applied} is false when the write was ignored because its rev was not higher than the stored one. */
     public record Upsert(boolean applied, BlockRow block) { }
@@ -112,6 +112,6 @@ public final class NoteStore {
         Long anchorMs = rs.wasNull() ? null : anchor;
         return new BlockRow(rs.getString("id"), rs.getString("meeting_id"), rs.getString("parent_id"),
                 rs.getString("position"), rs.getString("kind"), rs.getString("origin"), rs.getString("content"),
-                rs.getString("plain_text"), anchorMs, rs.getLong("client_rev"), rs.getString("ai_state"));
+                rs.getString("plain_text"), anchorMs, rs.getLong("client_rev"), rs.getString("ai_state"), rs.getString("ai_role"));
     }
 }

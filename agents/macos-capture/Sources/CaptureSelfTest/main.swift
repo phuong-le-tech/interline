@@ -703,6 +703,27 @@ test("M3_calendar_reply_skips_one_oversize_event_and_retains_small_events") {
     _ = try WireCodec.controlFrame(reply)
 }
 
+test("pause_discontinuity_splits_speech_at_the_new_sample") {
+    final class Speech: SpeechDetector {
+        static let windowSamples = 512
+        func speechProbabilities(_ samples: [Int16]) -> [Float] {
+            Array(repeating: 1, count: samples.count / Self.windowSamples)
+        }
+    }
+    var spans: [(UInt64, UInt64)] = []
+    let chunker = try RegionChunker(stream: 0, policy: STTPolicy(), detector: Speech(), model: "test",
+        decode: { _, _ in DecodedText(text: "speech", language: "en", avgLogprob: nil) },
+        emit: { event in
+            if case let .final(_, _, start, end, _, _, _, _) = event { spans.append((start, end)) }
+        })
+    chunker.process(frame(0))
+    chunker.process(frame(1, firstSample: 17600).with(flags: FrameFlags.discontinuityBefore))
+    chunker.flush()
+    try require(spans.count == 2, "pause must split speech into two finals")
+    try require(spans.first?.1 == 1600, "pre-pause speech ends before the gap")
+    try require(spans.last?.0 == 17600 && spans.last?.1 == 19200, "resumed speech uses the jumped timeline")
+}
+
 var failures = 0
 for (name, body) in cases {
     do { try body(); print("PASS \(name)") }

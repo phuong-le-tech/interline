@@ -13,12 +13,15 @@ test('AC14_live - Me and Them appear before Stop and the meeting finishes done',
     await record.click();
     await page.getByRole('dialog').getByRole('button', { name: 'Continue', exact: true }).click();
 
+    await page.getByRole('button', { name: 'Show transcript', exact: true }).click();
+
     const transcript = page.getByRole('list', { name: 'Transcript', exact: true });
     await expect(transcript.getByRole('listitem').filter({ hasText: /\bMe\b/ }).first()).toBeVisible();
     await expect(transcript.getByRole('listitem').filter({ hasText: /\bThem\b/ }).first()).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeEnabled();
-    await page.getByRole('button', { name: 'Stop', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Finish', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Finish', exact: true }).click();
 
+    await page.getByRole('button', { name: 'Home', exact: true }).click();
     const meetings = page.getByRole('list', { name: 'Meetings', exact: true });
     await expect(meetings.getByRole('listitem').filter({ hasText: /\bdone\b/ }).first()).toBeVisible();
     await expect(page.getByRole('status')).toHaveText('done');

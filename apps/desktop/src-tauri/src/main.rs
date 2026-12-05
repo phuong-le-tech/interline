@@ -5,19 +5,17 @@
 mod filevault;
 mod supervisor;
 mod process_registry;
-
 use std::sync::Mutex;
 use std::process::Command;
 use supervisor::{Core, Endpoint};
-use tauri::{AppHandle, Manager, RunEvent, State};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, ShortcutState};
 #[cfg(target_os = "macos")]
 use tauri::{image::Image, menu::{Menu, MenuItem}, tray::TrayIconBuilder};
 use tauri_plugin_notification::{NotificationExt, PermissionState};
 use tauri_plugin_updater::UpdaterExt;
-
 /// The only URL scheme the UI may ask the shell to open: the macOS privacy panes.
 const SETTINGS_SCHEME: &str = "x-apple.systempreferences:";
-
 /// The running core, or the reason it could not start.
 struct CoreState(Mutex<Result<Core, String>>);
 
@@ -67,44 +65,40 @@ fn get_core_endpoint(state: State<CoreState>) -> Result<Endpoint, String> {
 }
 
 fn validate_tray_state(state: &str) -> Result<(), String> {
-    match state {
-        "idle" | "recording" | "warning" => Ok(()),
-        _ => Err("invalid tray state".to_string()),
-    }
+    matches!(state, "idle" | "recording" | "paused" | "warning").then_some(()).ok_or_else(|| "invalid tray state".to_string())
 }
-
 #[cfg(target_os = "macos")]
 fn tray_icon(state: &str) -> Image<'static> {
     match state {
         "recording" => tauri::include_image!("icons/tray-recording.png"),
-        "warning" => tauri::include_image!("icons/tray-warning.png"),
+        "warning" | "paused" => tauri::include_image!("icons/tray-warning.png"),
         _ => tauri::include_image!("icons/tray-idle.png"),
     }
 }
 
 #[tauri::command]
-fn set_tray_state(app: AppHandle, state: String) -> Result<(), String> {
+fn set_tray_state(app: AppHandle, state: String, recording_state: String, language: String) -> Result<(), String> {
     validate_tray_state(&state)?;
     #[cfg(target_os = "macos")]
     {
         let tray = app.tray_by_id("state").ok_or("tray unavailable")?;
         tray.set_icon_with_as_template(Some(tray_icon(&state)), state == "idle").map_err(|e| e.to_string())?;
         tray.set_tooltip(Some(format!("Interline - {}", state.to_uppercase()))).map_err(|e| e.to_string())?;
+        tray.set_menu(Some(recording_menu(&app, &recording_state, language == "fr").map_err(|e| e.to_string())?))
+            .map_err(|e| e.to_string())?;
     }
     #[cfg(not(target_os = "macos"))]
-    let _ = app;
+    let _ = (app, recording_state, language);
     Ok(())
 }
 
 #[cfg(target_os = "macos")]
 fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Open Interline", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     TrayIconBuilder::with_id("state")
         .icon(tray_icon("idle"))
         .icon_as_template(true)
         .tooltip("Interline - IDLE")
-        .menu(&Menu::with_items(app, &[&open, &quit])?)
+        .menu(&recording_menu(app.handle(), "idle", false)?)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => {
                 if let Some(window) = app.get_webview_window("main") {
@@ -113,6 +107,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
                     }
                 }
             }
+            "start" | "stop" | "toggle-pause" => request_recording(app, event.id.as_ref()),
             "quit" => app.exit(0),
             _ => {}
         })
@@ -120,8 +115,35 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
+fn recording_menu(app: &AppHandle, state: &str, french: bool) -> tauri::Result<Menu<tauri::Wry>> {
+    let active = matches!(state, "recording" | "paused" | "degraded" | "starting" | "processing");
+    let open = MenuItem::with_id(app, "open", if french { "Ouvrir Interline" } else { "Open Interline" }, true, None::<&str>)?;
+    let start = MenuItem::with_id(app, "start", if french { "Enregistrer" } else { "Start recording" }, !active, None::<&str>)?;
+    let label = if state == "paused" { if french { "Reprendre" } else { "Resume" } } else { "Pause" };
+    let pause = MenuItem::with_id(app, "toggle-pause", label, state == "recording" || state == "paused", None::<&str>)?;
+    let stop = MenuItem::with_id(app, "stop", if french { "Arrêter" } else { "Stop recording" }, active, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", if french { "Quitter" } else { "Quit" }, true, None::<&str>)?;
+    Menu::with_items(app, &[&open, &start, &pause, &stop, &quit])
+}
+
+fn request_recording(app: &AppHandle, action: &str) {
+    if let Some(window) = app.get_webview_window("main") {
+        if let Err(error) = window.show().and_then(|_| window.set_focus()) {
+            eprintln!("cannot show recording controls: {error}");
+            return;
+        }
+        if let Err(error) = app.emit("recording-control", action) {
+            eprintln!("cannot request recording: {error}");
+        }
+    }
+}
+
 fn main() {
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(|app, shortcut, event| {
+            if event.state() == ShortcutState::Pressed { request_recording(app, if shortcut.key == Code::KeyP { "toggle-pause" } else { "toggle" }); }
+        }).build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(CoreState(Mutex::new(Err("core is starting".to_string()))))
@@ -136,6 +158,9 @@ fn main() {
             }
         })
         .setup(|app| {
+            for shortcut in ["CommandOrControl+Shift+R", "CommandOrControl+Shift+P"] {
+                if let Err(error) = app.global_shortcut().register(shortcut) { eprintln!("global shortcut {shortcut} unavailable: {error}"); }
+            }
             #[cfg(target_os = "macos")]
             setup_tray(app)?;
             let data_dir = app.path().app_data_dir()?;
@@ -167,7 +192,7 @@ mod tray_state_tests {
 
     #[test]
     fn accepts_supported_tray_states() {
-        for state in ["idle", "recording", "warning"] {
+        for state in ["idle", "recording", "paused", "warning"] {
             assert_eq!(validate_tray_state(state), Ok(()), "state: {state:?}");
         }
     }

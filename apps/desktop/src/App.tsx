@@ -1,3 +1,5 @@
+import { listen } from '@tauri-apps/api/event';
+import { recordingControl } from './recordingControl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { CoreClient, inTauri, waitForEndpoint, type CoreEvent, type Meeting, type ModelView, type UiPreferences } from './coreClient';
@@ -31,7 +33,7 @@ import { ShortcutsDialog } from './settings/Shortcuts';
 import { Shell } from './shell/Shell';
 
 const SLOW_START_MS = 1500;
-const ACTIVE_STATES = new Set(['starting', 'recording', 'degraded', 'processing']);
+const ACTIVE_STATES = new Set(['starting', 'recording', 'paused', 'degraded', 'processing']);
 const PERMISSION_MISSING = 'permission_missing';
 const MODEL_MISSING = 'model_missing';
 const SILENT_LEVELS: Levels = { mic: 0, system: 0 };
@@ -48,6 +50,7 @@ export function App() {
   useEffect(() => { feedEntered = true; }, []);
   const translation = useRef(t);
   translation.current = t;
+  const [sttLanguage, setSttLanguage] = useState<string>();
   const [preferences, setPreferences] = useState<UiPreferences>();
   const [client, setClient] = useState<CoreClient>();
   const [slowStart, setSlowStart] = useState(false);
@@ -57,6 +60,8 @@ export function App() {
   const [levels, setLevels] = useState<Levels>(SILENT_LEVELS);
   const [banners, setBanners] = useState<Partial<Record<PermissionKind, string>>>({});
   const [state, setState] = useState('idle');
+  const [recordingClock, setRecordingClock] = useState<{ elapsedMs: number; timelineMs: number; atWallMs: number }>();
+  const [controlPending, setControlPending] = useState(false);
   const [error, setError] = useState<unknown>();
   const [view, setView] = useState<'live' | 'models' | 'notes' | 'settings'>('live');
   const [settingsSection, setSettingsSection] = useState<SettingsSection>();
@@ -100,8 +105,11 @@ export function App() {
     return () => { alive = false; };
   }, [client]);
 
+  const meetingRefresh = useRef(0);
   const refreshMeetings = useCallback(async (core: CoreClient) => {
-    setMeetings(await core.meetings());
+    const request = ++meetingRefresh.current;
+    const fresh = await core.meetings();
+    if (request === meetingRefresh.current) setMeetings(fresh);
   }, []);
 
   useEffect(() => {
@@ -112,8 +120,13 @@ export function App() {
       const data = event.data;
       switch (event.name) {
         case 'recording.state':
+          setMeetings((current) => current.map((meeting) => meeting.id === data.meetingId ? { ...meeting, status: text(data.state) } : meeting));
           recordingMeeting.current = text(data.meetingId);
           setState(text(data.state));
+          setControlPending(false);
+          if (typeof data.elapsedMs === 'number' && typeof data.timelineMs === 'number' && typeof data.atWallMs === 'number') {
+            setRecordingClock({ elapsedMs: data.elapsedMs, timelineMs: data.timelineMs, atWallMs: data.atWallMs });
+          }
           if (data.state !== 'recording' && data.state !== 'degraded') setLevels(SILENT_LEVELS);
           void refreshMeetings(client);
           break;
@@ -223,13 +236,14 @@ export function App() {
   const breadcrumb = view === 'settings' ? [t('settings')] : view === 'models' ? [t('home'), t('models')] : view === 'notes' ? [t('home'), t('notes')] : [t('home')];
   const busy = ACTIVE_STATES.has(state);
   const tray = trayState(state, banners);
-  const lastTray = useRef<typeof tray>(undefined);
+  const lastTray = useRef<string>(undefined);
 
   useEffect(() => {
-    if (!inTauri() || lastTray.current === tray) return;
-    lastTray.current = tray;
-    void invoke('set_tray_state', { state: tray }).catch((e: unknown) => setError(e));
-  }, [tray]);
+    const key = `${language}:${tray}:${state}`;
+    if (!inTauri() || lastTray.current === key) return;
+    lastTray.current = key;
+    void invoke('set_tray_state', { state: tray, recordingState: state, language }).catch(setError);
+  }, [tray, state, language]);
 
   const record = async () => {
     if (!client || preparingRecording.current || consentMeetingId !== undefined || busy) return;
@@ -257,11 +271,14 @@ export function App() {
   const startRecording = async (meetingId: string) => {
     if (!client) return;
     setSelectedMeetingId(meetingId);
+    setHighlightedSegmentId(undefined);
+    setView('notes'); // The note is the recording surface (prototype screen 02).
     setBanners({});
     setTranscript(EMPTY_TRANSCRIPT);
     setState('starting');
     try {
-      await client.startRecording(meetingId);
+      const defaults = await client.uiPreferences();
+      await client.startRecording(meetingId, sttLanguage ?? defaults.stt_language);
       await refreshMeetings(client);
     } catch (e) {
       setState('failed');
@@ -278,6 +295,25 @@ export function App() {
       setError(e);
     }
   };
+
+  const shellControl = useRef((action: string) => { void action; });
+  const pauseOrResume = async (resume: boolean) => {
+    if (!client || controlPending) return;
+    setControlPending(true);
+    try { await (resume ? client.resumeRecording() : client.pauseRecording()); }
+    catch (e) { setControlPending(false); setError(e); }
+  };
+  shellControl.current = (action) => {
+    if (!preferences?.onboarding_done) return;
+    recordingControl(action, state, () => { void record(); }, () => { void stop(); },
+      () => { void pauseOrResume(false); }, () => { void pauseOrResume(true); });
+  };
+  useEffect(() => {
+    if (!inTauri()) return;
+    const unlisten = listen<string>('recording-control', ({ payload }) => shellControl.current(payload));
+    void unlisten.catch(setError);
+    return () => { void unlisten.then((dispose) => dispose()).catch(() => undefined); };
+  }, []);
 
   const download = async (id: string) => {
     if (!client) return;
@@ -307,6 +343,7 @@ export function App() {
   }, [client, models]);
 
   const openMeetingNotes = (id: string, segmentId?: number) => {
+    setSttLanguage(undefined);
     setSelectedMeetingId(id);
     setHighlightedSegmentId(segmentId);
     setView('notes');
@@ -318,8 +355,12 @@ export function App() {
   };
 
   // The feed header owns the primary Record; on every other view it sits in the top bar. Never both (one control, one name).
-  const recordButton = (
-    <button type="button" className="btn-primary" onClick={record} disabled={!client || busy}>{t('record')}</button>
+  const recordButton = <button type="button" className="btn-primary" onClick={record} disabled={!client || busy}>{t('record')}</button>;
+  // Per-meeting transcription language: a quiet choice beside the home Record button; the default lives in Settings.
+  const languageChoice = (
+    <select className="record-language" aria-label={t('stt_language')} value={sttLanguage ?? ''} disabled={busy} onChange={(event) => setSttLanguage(event.target.value || undefined)}>
+      <option value="">{t('default_stt')}</option><option value="auto">{t('stt_auto')}</option><option value="fr">{t('french')}</option><option value="en">{t('english')}</option>
+    </select>
   );
   const now = new Date();
   const openTrash = () => { setSettingsSection('storage'); setView('settings'); };
@@ -356,8 +397,8 @@ export function App() {
       actions={(
         <>
           <button type="button" className="btn-quiet" onClick={() => setView(view === 'models' ? 'live' : 'models')}>{t('models')}</button>
-          <p role="status" key={status} className={`stamp motion-enter chip ${status === 'idle' ? 'chip-neutral' : `chip-${stateTone(state)}`}`}>{stateLabel(status, t)}</p>
-          {view !== 'live' && recordButton}
+          <p role="status" className={`stamp motion-enter chip ${status === 'idle' ? 'chip-neutral' : `chip-${stateTone(state)}`}`}>{stateLabel(status, t)}</p>
+          {view !== 'live' && !busy && recordButton}
         </>
       )}>
       {!client && slowStart && <p>{t('starting_app')}</p>}
@@ -379,7 +420,9 @@ export function App() {
       ) : view === 'models' ? (
         <Models page models={models} onDownload={(id) => void download(id)} />
       ) : view === 'notes' && selectedMeetingId ? (
-        <Notes client={client!} meetingId={selectedMeetingId} coreAlive={coreAlive} highlightedSegmentId={highlightedSegmentId} meeting={meetings.find((m) => m.id === selectedMeetingId)} />
+        <Notes client={client!} meetingId={selectedMeetingId} coreAlive={coreAlive} highlightedSegmentId={highlightedSegmentId} meeting={meetings.find((m) => m.id === selectedMeetingId)}
+          anchorTime={selectedMeetingId === recordingMeeting.current && recordingClock && busy
+            ? () => recordingClock.timelineMs + (state === 'paused' ? 0 : Math.max(0, Date.now() - recordingClock.atWallMs)) : undefined} />
       ) : (
         <div className={`feed${feedEntrance ? ' motion-enter' : ''}`}>
           <header className="feed-head">
@@ -387,7 +430,7 @@ export function App() {
               <p className="mono feed-date">{now.toLocaleDateString(language, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
               <h1>{t(greetingKey(now.getHours()))}</h1>
             </div>
-            {recordButton}
+            <div className="feed-record">{languageChoice}{recordButton}</div>
           </header>
           {client && (
             <Today client={client} onOpenTrash={openTrash} onOpenMeeting={(id) => { void refreshMeetings(client); openMeetingNotes(id); }}>
@@ -430,10 +473,14 @@ export function App() {
       )}
     </Shell>
     {busy && (
+      <>
+      <TranscriptPeek transcript={transcript} />
       <div className="recorder-dock">
-        <TranscriptPeek transcript={transcript} />
-        <Recorder levels={levels} canStop={!!client && state === 'recording'} onStop={() => void stop()} />
+        <Recorder levels={levels} canStop={!!client && (state === 'recording' || state === 'paused')} canPause={!controlPending && (state === 'recording' || state === 'paused')}
+          paused={state === 'paused'} elapsedMs={recordingClock?.elapsedMs} atWallMs={recordingClock?.atWallMs}
+          onPause={() => void pauseOrResume(false)} onResume={() => void pauseOrResume(true)} onStop={() => void stop()} />
       </div>
+      </>
     )}
     </>
   );

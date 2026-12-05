@@ -13,7 +13,7 @@ public final class SettingsStore {
     }
 
     public void saveUiPreferences(java.util.Map<String, String> values, long nowMs) {
-        if (!java.util.Set.of("onboarding.done", "ui.language").containsAll(values.keySet()))
+        if (!java.util.Set.of("onboarding.done", "ui.language", "stt.language", "auto.enhance").containsAll(values.keySet()))
             throw new IllegalArgumentException("unknown UI preference");
         database.write(db -> {
             values.forEach((key, value) -> db.sql("INSERT INTO settings(key,value,updated_at) VALUES (?,?,?) "

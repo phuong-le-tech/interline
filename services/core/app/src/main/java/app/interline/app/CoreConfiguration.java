@@ -113,9 +113,19 @@ class CoreConfiguration {
     }
 
     @Bean RecordingService recordingService(DurableCaptureIngest ingest, EventBus events, Clock clock,
-                                            InterlineProperties properties, OrphanRecovery recovery, ModelService models) {
+                                            InterlineProperties properties, OrphanRecovery recovery, ModelService models,
+                                            SettingsStore settings, EnhancementService enhancement) {
         RecordingService service = new RecordingService(ingest, events, clock, properties.dataDir(), recovery,
                 SpeechModels.overriddenBy(properties.agentArgs(), models), properties);
+        service.onCompleted(id -> {
+            if (!"true".equals(settings.uiPreference("auto.enhance", "false"))) return;
+            Thread.startVirtualThread(() -> {
+                try { enhancement.enhance(id, null); }
+                catch (RuntimeException error) {
+                    events.publish("enhancement.error", java.util.Map.of("meetingId", id, "code", "auto_enhance_failed"));
+                }
+            });
+        });
         ingest.useAecSource(() -> properties.echo().aec() != null ? properties.echo().aec() : service.agentCancelsEcho());
         return service;
     }

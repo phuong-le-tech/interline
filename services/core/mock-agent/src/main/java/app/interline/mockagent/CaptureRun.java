@@ -48,6 +48,34 @@ final class CaptureRun implements Runnable {
     private boolean deviceChangeSent;
     private boolean denialSent;
     private volatile boolean stopping;
+    private volatile boolean paused;
+    private long pausedAt;
+    private long pauseSamples;
+    private long cursor;
+    private final boolean[] discontinuity = new boolean[2];
+    private final List<long[]> pauses = new ArrayList<>();
+
+    String sessionId() { return sessionId; }
+
+    long pause() {
+        synchronized (this) {
+            paused = true;
+            pausedAt = System.nanoTime();
+            return (cursor * FRAME_SAMPLES + pauseSamples) / 16;
+        }
+    }
+
+    synchronized long resume() {
+        long samples = Math.max(0, (System.nanoTime() - pausedAt) * 16 / 1_000_000);
+        pauseSamples += samples;
+        pauses.add(new long[]{cursor * FRAME_SAMPLES, samples});
+        java.util.Arrays.fill(discontinuity, true);
+        paused = false;
+        notifyAll();
+        return (cursor * FRAME_SAMPLES + pauseSamples) / 16;
+    }
+
+    boolean paused() { return paused; }
 
     CaptureRun(AgentConnection connection, MockOptions options, Script script, byte[][] pcm,
                String sessionId, int window, ResumeRequest resume) {
@@ -59,15 +87,18 @@ final class CaptureRun implements Runnable {
         this.window = window;
         this.resumed = resume != null;
         if (resumed) {
+            pauseSamples = Math.max(0, Math.max(resume.nextSample()[0] - resume.nextSeq()[0] * FRAME_SAMPLES,
+                    resume.nextSample()[1] - resume.nextSeq()[1] * FRAME_SAMPLES));
+            if (pauseSamples > 0) pauses.add(new long[]{0, pauseSamples});
             for (int i = 0; i < 2; i++) {
                 nextSeq[i] = resume.nextSeq()[i];
-                sttDone[i] = resume.sttDone()[i];
+                sttDone[i] = Math.max(0, resume.sttDone()[i] - pauseSamples);
             }
         }
         for (int i = 0; i < 2; i++) acked[i] = nextSeq[i] - 1;
     }
 
-    record ResumeRequest(long[] nextSeq, long[] sttDone) { }
+    record ResumeRequest(long[] nextSeq, long[] sttDone, long[] nextSample) { }
 
     void acknowledged(int stream, long seq) {
         synchronized (acked) {
@@ -78,6 +109,7 @@ final class CaptureRun implements Runnable {
     /** Ask the playback loop to end and return the last seq sent per stream. */
     long[] stop() {
         stopping = true;
+        synchronized (this) { notifyAll(); }
         return lastSent.clone();
     }
 
@@ -94,15 +126,27 @@ final class CaptureRun implements Runnable {
         long startTick = Math.min(nextSeq[0], nextSeq[1]);
         long begin = System.nanoTime();
         for (long tick = startTick; tick < totalTicks && !stopping; tick++) {
-            if (!resumed && options.crashAtSample() >= 0 && tick * FRAME_SAMPLES >= options.crashAtSample()) {
-                Runtime.getRuntime().halt(CRASH_EXIT_CODE);
+            // Wait outside the capture monitor so a full delivery window cannot prevent a pause.
+            while (!stopping && !paused && (tick - ackedValue(0) > window || tick - ackedValue(1) > window)) {
+                LockSupport.parkNanos(WINDOW_POLL_NANOS);
             }
-            for (int stream = 0; stream < 2; stream++) sendFrame(stream, tick);
-            sendLevels(tick);
-            sendDeviceChange((tick + 1) * FRAME_SAMPLES);
-            sendSilentDenial(tick);
-            sendPartials(tick);
-            sendFinals(tick);
+            synchronized (this) {
+                while (paused && !stopping) {
+                    try { wait(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
+                    begin = System.nanoTime() - (long) ((tick - startTick) * TICK_NANOS / options.speed());
+                }
+                if (stopping) break;
+                if (!resumed && options.crashAtSample() >= 0 && tick * FRAME_SAMPLES >= options.crashAtSample()) {
+                    Runtime.getRuntime().halt(CRASH_EXIT_CODE);
+                }
+                for (int stream = 0; stream < 2; stream++) sendFrame(stream, tick);
+                sendLevels(tick);
+                sendDeviceChange((tick + 1) * FRAME_SAMPLES);
+                sendSilentDenial(tick);
+                sendPartials(tick);
+                sendFinals(tick);
+                cursor = tick + 1;
+            }
             long deadline = begin + (long) ((tick - startTick + 1) * TICK_NANOS / options.speed());
             long behind = System.nanoTime() - deadline;
             if (behind > MAX_CATCH_UP_NANOS) {
@@ -126,12 +170,14 @@ final class CaptureRun implements Runnable {
 
     private void sendFrame(int stream, long seq) throws IOException {
         if (seq < nextSeq[stream]) return;
-        while (!stopping && seq - ackedValue(stream) > window) LockSupport.parkNanos(WINDOW_POLL_NANOS);
-        if (stopping) return;
+        while (!stopping && !paused && seq - ackedValue(stream) > window) LockSupport.parkNanos(WINDOW_POLL_NANOS);
+        if (stopping || paused) return;
         int from = (int) (seq * FRAME_SAMPLES * 2);
         byte[] chunk = java.util.Arrays.copyOfRange(pcm[stream], from, from + FRAME_SAMPLES * 2);
         boolean replayed = resumed && seq < nextSeq[stream] + window;
-        connection.send(new AudioChunk(stream, replayed ? RECOVERED_FLAG : 0, seq, seq * FRAME_SAMPLES,
+        int flags = (replayed ? RECOVERED_FLAG : 0) | (discontinuity[stream] ? 2 : 0);
+        discontinuity[stream] = false;
+        connection.send(new AudioChunk(stream, flags, seq, seq * FRAME_SAMPLES + pauseSamples,
                 System.nanoTime(), chunk));
         lastSent[stream] = seq;
     }
@@ -189,7 +235,7 @@ final class CaptureRun implements Runnable {
             partialRevisions.put(key, revision + 1);
             ObjectNode body = ControlMessage.nodes().objectNode().put("session_id", sessionId)
                     .put("stream", region.stream()).put("seg", region.seg()).put("rev", revision + 1)
-                    .put("start_sample", region.startSample()).putNull("end_sample")
+                    .put("start_sample", timelineSample(region.startSample())).putNull("end_sample")
                     .put("text", prefix(region.text(), PARTIAL_AT[revision]));
             connection.send(ControlMessage.event("stt.partial", body));
         }
@@ -228,7 +274,13 @@ final class CaptureRun implements Runnable {
 
     private ObjectNode segmentBody(Region region, String state) {
         return ControlMessage.nodes().objectNode().put("session_id", sessionId).put("stream", region.stream())
-                .put("seg", region.seg()).put("start_sample", region.startSample())
-                .put("end_sample", region.endSample()).put("state", state);
+                .put("seg", region.seg()).put("start_sample", timelineSample(region.startSample()))
+                .put("end_sample", timelineSample(region.endSample())).put("state", state);
+    }
+
+    private long timelineSample(long sample) {
+        long result = sample;
+        for (long[] pause : pauses) if (sample >= pause[0]) result += pause[1];
+        return result;
     }
 }

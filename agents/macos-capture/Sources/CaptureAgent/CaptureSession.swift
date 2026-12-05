@@ -13,6 +13,7 @@ struct SessionRequest {
     struct ResumeRequest {
         let previousSpoolDirs: [URL]
         let nextSeq: [UInt32]
+        let nextSample: [UInt64]
         let sttDoneUntilSample: [UInt64]
     }
 
@@ -33,6 +34,11 @@ struct SessionRequest {
             self.resume = ResumeRequest(
                 previousSpoolDirs: (resume["previous_spool_dirs"] as? [String] ?? []).map { URL(fileURLWithPath: $0) },
                 nextSeq: perStream("next_seq") { UInt32(max(0, $0)) },
+                nextSample: StreamID.names.map { name in
+                    let samples = resume["next_sample"] as? [String: Any] ?? [:]
+                    let seq = resume["next_seq"] as? [String: Any] ?? [:]
+                    return UInt64(max(0, WireCodec.integer(samples[name]) ?? (WireCodec.integer(seq[name]) ?? 0) * AudioConstants.frameSamples))
+                },
                 sttDoneUntilSample: perStream("stt_done_until_sample") { UInt64(max(0, $0)) })
         } else {
             self.resume = nil
@@ -63,6 +69,11 @@ final class CaptureSession {
     private var firstLive = [true, true]
     private var lastSeq: [Int64] = [-1, -1]
     private var stopped = false
+    private var paused = false
+    private var pausedAtNS: UInt64 = 0
+    private var sampleOffset: UInt64 = 0
+    private var generation = 0
+    private var discontinuity = [false, false]
     private var nextLive: [Int] = [0, 0]
 
     /// What a live (device) session needs beyond a test input.
@@ -86,12 +97,50 @@ final class CaptureSession {
 
     var sttBacklogMS: Int { transcriber.backlogMS }
 
+    func pause() throws -> UInt64 {
+        try queue.sync {
+            guard !stopped && !paused else { throw ProtocolValidationError(reason: "session is not recording") }
+            paused = true
+            generation += 1
+            pausedAtNS = DispatchTime.now().uptimeNanoseconds
+            timer?.cancel()
+            timer = nil
+        }
+        guard live?.stop() != false else {
+            live = nil
+            throw ProtocolValidationError(reason: "Core Audio did not confirm capture teardown")
+        }
+        live = nil
+        return queue.sync { timelineMS }
+    }
+
+    func resume(acknowledge: (UInt64) -> Void) throws {
+        try queue.sync {
+            guard paused && !stopped else { throw ProtocolValidationError(reason: "session is not paused") }
+            discontinuity = [true, true]
+        }
+        if let liveSetup { try startDevices(liveSetup) }
+        queue.sync {
+            sampleOffset += (DispatchTime.now().uptimeNanoseconds - pausedAtNS) * 16 / 1_000_000
+            acknowledge(timelineMS)
+            paused = false
+            if liveSetup == nil { startTimer() }
+        }
+    }
+
+    private var timelineMS: UInt64 {
+        (UInt64(max(cursor, nextLive.max() ?? 0)) * UInt64(AudioConstants.frameSamples) + sampleOffset) / 16
+    }
+
     /// Replays what the previous agent left unacknowledged, then starts live capture right after it.
     func start() throws {
         var resumeFrom: [UInt8: UInt64] = [StreamID.mic: 0, StreamID.system: 0]
         if let resume = request.resume {
             for stream in [StreamID.mic, StreamID.system] {
                 let next = resume.nextSeq[Int(stream)]
+                let sequenceSample = UInt64(next) * UInt64(AudioConstants.frameSamples)
+                sampleOffset = max(sampleOffset, resume.nextSample[Int(stream)] > sequenceSample
+                    ? resume.nextSample[Int(stream)] - sequenceSample : 0)
                 window.resume(stream: stream, nextSeq: next)
                 liveStart[Int(stream)] = Int(next)
                 resumeFrom[stream] = resume.sttDoneUntilSample[Int(stream)]
@@ -147,6 +196,8 @@ final class CaptureSession {
             guard seq == expected, let frame = frames[seq] else { break }
             for out in try window.offer(frame) { transport.send(out) }
             lastSeq[Int(stream)] = Int64(seq)
+            let sequenceSample = UInt64(seq) * UInt64(AudioConstants.frameSamples)
+            if frame.firstSample > sequenceSample { sampleOffset = max(sampleOffset, frame.firstSample - sequenceSample) }
             expected += 1
         }
         liveStart[Int(stream)] = Int(expected)
@@ -156,10 +207,12 @@ final class CaptureSession {
     private func catchUpTranscription(from resumeFrom: [UInt8: UInt64]) throws {
         guard request.resume != nil else { return }
         for stream in [StreamID.mic, StreamID.system] {
-            let first = Int(resumeFrom[stream] ?? 0) / AudioConstants.frameSamples
+            let done = resumeFrom[stream] ?? 0
+            let first = Int(done > sampleOffset ? done - sampleOffset : 0) / AudioConstants.frameSamples
+            guard first < liveStart[Int(stream)] else { continue }
             for index in first..<liveStart[Int(stream)] where index < input.frameCount {
                 transcriber.feed(AudioFrame(stream: stream, flags: FrameFlags.recovered, seq: UInt32(index),
-                                            firstSample: UInt64(index * AudioConstants.frameSamples), hostTimeNS: 0,
+                                            firstSample: UInt64(index * AudioConstants.frameSamples) + sampleOffset, hostTimeNS: 0,
                                             pcm: input.samples(stream: stream, frame: index)))
             }
         }
@@ -168,9 +221,13 @@ final class CaptureSession {
     // MARK: live devices
 
     private func startDevices(_ setup: LiveSetup) throws {
+        let currentGeneration = queue.sync { generation }
         let diagnostics = CaptureDiagnostics(clock: { Int(DispatchTime.now().uptimeNanoseconds / 1_000_000) }, sink: log)
         let devices = LiveCapture(
-            onFrame: { [weak self] stream, pcm in self?.queue.async { self?.liveFrame(stream: stream, pcm: pcm) } },
+            onFrame: { [weak self] stream, pcm in self?.queue.async {
+                guard let self, self.generation == currentGeneration else { return }
+                self.liveFrame(stream: stream, pcm: pcm)
+            } },
             onDeviceChange: { [weak self] stream, name in
                 guard let self else { return }
                 let atSample = self.queue.sync { UInt64(self.nextLive[Int(stream)] * AudioConstants.frameSamples) }
@@ -184,12 +241,13 @@ final class CaptureSession {
                                                      "message": "\(StreamID.name(stream)): \(reason)"]))
             },
             diagnostics: diagnostics)
-        try devices.start(voiceProcessing: setup.voiceProcessing)
+        do { try devices.start(voiceProcessing: setup.voiceProcessing) }
+        catch { devices.stop(); throw error }
         live = devices
     }
 
     private func liveFrame(stream: UInt8, pcm: [Int16]) {
-        guard !stopped else { return }
+        guard !stopped && !paused else { return }
         let index = nextLive[Int(stream)]
         nextLive[Int(stream)] += 1
         capture(stream: stream, index: index, pcm: pcm)
@@ -207,7 +265,7 @@ final class CaptureSession {
     }
 
     private func tick() {
-        guard !stopped else { return }
+        guard !stopped && !paused else { return }
         guard cursor < input.frameCount else {
             timer?.cancel()
             timer = nil
@@ -230,8 +288,10 @@ final class CaptureSession {
     }
 
     private func capture(stream: UInt8, index: Int, pcm: [Int16]) {
-        let frame = AudioFrame(stream: stream, flags: 0, seq: UInt32(index),
-                               firstSample: UInt64(index * AudioConstants.frameSamples),
+        let flags: UInt8 = discontinuity[Int(stream)] ? FrameFlags.discontinuityBefore : 0
+        discontinuity[Int(stream)] = false
+        let frame = AudioFrame(stream: stream, flags: flags, seq: UInt32(index),
+                               firstSample: UInt64(index * AudioConstants.frameSamples) + sampleOffset,
                                hostTimeNS: clock_gettime_nsec_np(CLOCK_UPTIME_RAW), pcm: pcm)
         let resuming = request.resume != nil && firstLive[Int(stream)]
         firstLive[Int(stream)] = false

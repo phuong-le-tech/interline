@@ -222,4 +222,20 @@ class EnhancementValidatorTest {
         assertThat(result.violations()).extracting(Violation::rule)
                 .containsExactlyInAnyOrder(Rule.UNSOURCED, Rule.UNKNOWN_BLOCK, Rule.UNSOURCED);
     }
+
+    @Test void summary_isKeptWhenCitedAndShort_droppedWhenUnsourcedOrTooLong() {
+        EnhancementOutput.Summary good = new EnhancementOutput.Summary("Budget approved, scoping meeting on Thursday.", List.of(1L));
+        assertThat(validator.validate(new EnhancementOutput(List.of(), List.of(), List.of(), null, good)).valid().summary())
+                .isEqualTo(good);
+
+        ValidationResult unsourced = validator.validate(new EnhancementOutput(List.of(), List.of(), List.of(), null,
+                new EnhancementOutput.Summary("Budget approved.", List.of())));
+        assertThat(unsourced.valid().summary()).isNull();
+        assertThat(unsourced.violations()).extracting(Violation::rule).containsExactly(Rule.UNSOURCED);
+
+        ValidationResult tooLong = validator.validate(new EnhancementOutput(List.of(), List.of(), List.of(), null,
+                new EnhancementOutput.Summary(padded(EnhancementValidator.SUMMARY_MAX_CHARS + 1), List.of(1L))));
+        assertThat(tooLong.valid().summary()).isNull();
+        assertThat(tooLong.violations()).extracting(Violation::rule).containsExactly(Rule.OVER_BUDGET);
+    }
 }

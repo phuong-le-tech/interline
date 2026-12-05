@@ -25,14 +25,14 @@ import java.util.Map;
  * the points that no note covers. The user's notes are only ever read here.
  */
 public final class EnhancementRunner {
-    public static final String PROMPT_VERSION = "enhance/v1";
+    public static final String PROMPT_VERSION = "enhance/v2";
     public static final String FORMAT_MESSAGE = "The model did not respect the format";
-    private static final String RESOURCE_ROOT = "prompts/enhance/v1/";
+    private static final String RESOURCE_ROOT = "prompts/enhance/v2/";
     private static final String TASK_FULL = "Complete every note below.";
     private static final String TASK_BLOCK = "This is one part of a longer meeting. Complete only the note below. "
-            + "Leave other_points empty.";
+            + "Leave other_points empty and summary null.";
     private static final String TASK_OTHER = "This is the part of a longer meeting that the notes below do not cover. "
-            + "Give only other_points and action_items. Leave blocks empty.";
+            + "Give only other_points and action_items. Leave blocks empty and summary null.";
 
     private final LlmPort llm;
     private final String system = PromptTemplate.load(RESOURCE_ROOT + "system.md").render(Map.of());
@@ -136,13 +136,15 @@ public final class EnhancementRunner {
         List<EnhancementOutput.OtherPoint> points = new ArrayList<>();
         Map<String, EnhancementOutput.ActionItem> actions = new LinkedHashMap<>();
         String title = null;
+        EnhancementOutput.Summary summary = null;
         for (TaskResult result : results) {
             EnhancementOutput output = result.output();
             blocks.addAll(output.blocks());
             points.addAll(output.otherPoints());
             output.actionItems().forEach(a -> actions.putIfAbsent(a.text().strip().toLowerCase(), a));
             if (title == null) title = output.titleSuggestion();
+            if (summary == null) summary = output.summary();
         }
-        return new EnhancementOutput(blocks, points, List.copyOf(actions.values()), title);
+        return new EnhancementOutput(blocks, points, List.copyOf(actions.values()), title, summary);
     }
 }

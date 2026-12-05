@@ -4,10 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AiAddition } from './AiAddition';
 import { CitationChip } from './CitationChip';
 import { EnhancedToggle } from './EnhancedToggle';
+import { setLanguage } from '../i18n/useI18n';
 
 /** AC9 (component states): citation chip, Mine/Enhanced toggle and the AI addition block. */
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); setLanguage('en'); });
 
 describe('AC9_ui citation chip', () => {
   it('is a button named after its source and selects its segment when clicked', () => {
@@ -82,4 +83,15 @@ describe('AC9_ui AI addition', () => {
 
     expect(onSelectSource).toHaveBeenCalledExactlyOnceWith(1003);
   });
+});
+
+it.each([
+  ['en', 'Edit', 'Accept', 'Delete'],
+  ['fr', 'Modifier', 'Accepter', 'Supprimer'],
+] as const)('names addition controls with context in %s', (locale, edit, accept, remove) => {
+  setLanguage(locale);
+  for (const [id, text] of [['one', 'First addition'], ['two', 'Second addition']]) {
+    render(<AiAddition blockId={id} text={text} state="proposed" sources={[]} onSelectSource={() => undefined} onEdit={() => undefined} onAccept={() => undefined} onDelete={() => undefined} />);
+    for (const verb of [edit, accept, remove]) expect(screen.getByRole('button', { name: `${verb}${locale === 'fr' ? ' : ' : ': '}${text}` })).toBeVisible();
+  }
 });
