@@ -77,3 +77,7 @@
 .paper:not(:has(.recording-stamp)) .notes-label { border-bottom: 0; padding-bottom: 0; }
 .promise { border-bottom: 0; }
 .paper-body > .notes-label:not(:has(span)) { margin-top: 0; border-top: 0; padding-top: 0; }
+.note-read { font-family: var(--font-serif); font-size: var(--text-note); font-weight: var(--weight-note); line-height: var(--leading-note); color: var(--human-ink); }
+.note-line { margin: var(--space-5) 0 0; max-width: none; white-space: pre-wrap; }
+.note-read > .note-line:first-child { margin-top: 0; }
+.note-read .ai-addition { margin-top: var(--space-3); }

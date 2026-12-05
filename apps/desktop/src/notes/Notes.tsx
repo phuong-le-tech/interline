@@ -1,5 +1,5 @@
 import { stateLabel, useI18n } from '../i18n/useI18n';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CoreClient, type Meeting, type Block, type BlockPayload as ApiBlockPayload, type Provider, type ActionItem, type Template } from '../coreClient';
 import { openJournal, replay, submitEdit, type BlockPayload as JournalPayload, type Journal } from './journal';
 import { AiAddition } from './AiAddition';
@@ -210,6 +210,8 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
 
   // While capturing, the paper is a plain notebook (prototype screen 02): enhancement controls wait for the end.
   const live = meeting != null && ['starting', 'recording', 'paused'].includes(meeting.status);
+  // Switch back to Mine to edit your own lines; the enhanced view reads them in place.
+  const interleaved = mode === 'enhanced' && additions.length > 0 && !live;
   return (
     <section className="notes-view">
       <Brief key={briefVersion} client={client} meetingId={meetingId} />
@@ -259,11 +261,24 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
           </div>
           <p className="promise"><Icon name="lock" />{t('promise_line')}</p>
           </>}
-          <p className="section-label notes-label">{t('my_notes')}{live && <span>{t('write_as_you_think')}</span>}</p>
-          <UserEditor anchorTime={anchorTime} recordingStartedAt={meeting?.status === 'recording' ? meeting.startedAt : null} blocks={userBlocks} onChange={sendBlock} />
+          {interleaved ? (
+            // Enhanced reading view: each addition hangs under the line it completes. User text is shown as stored, never rewritten.
+            <div className="note-read">
+              {userBlocks.map((block) => (
+                <Fragment key={block.id}>
+                  <p className="note-line" data-origin="user" data-block-id={block.id}>{block.plain_text}</p>
+                  {additions.filter((a) => a.parent_id === block.id).map(addition)}
+                </Fragment>
+              ))}
+              {additions.filter((a) => !userBlocks.some((b) => b.id === a.parent_id)).map(addition)}
+            </div>
+          ) : <>
+            <p className="section-label notes-label">{t('my_notes')}{live && <span>{t('write_as_you_think')}</span>}</p>
+            <UserEditor anchorTime={anchorTime} recordingStartedAt={meeting?.status === 'recording' ? meeting.startedAt : null} blocks={userBlocks} onChange={sendBlock} />
+          </>}
           {mode === 'enhanced' && (
             <>
-              {additions.map(addition)}
+              {!interleaved && additions.map(addition)}
               {otherPoints.length > 0 && (
                 <div className="other-points">
                   <p className="section-label">{t('other_points')}</p>
