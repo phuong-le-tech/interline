@@ -69,7 +69,9 @@ class M1Test {
             assertThat(paused.type()).isEqualTo("session.paused");
             assertThat(p.collect(300)).noneMatch(e -> e.kind == 2);
             p.send("c-stop", "session.stop", null, obj().put("session_id", SESSION));
-            p.until("session.stopped", 3000);
+            // Stop waits for the transcriber to finish; here it lands < 1 s after start, while a CI runner may still be
+            // loading the Whisper model on Metal. The test is about stop working while paused, not about model load time.
+            p.until("session.stopped", 20_000);
             p.shutdown();
         }
     }
