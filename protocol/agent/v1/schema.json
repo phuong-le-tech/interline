@@ -12,7 +12,7 @@
                "session.stop", "session.stopped", "audio.chunk", "audio.ack", "vad.segment", "stt.final",
                "error", "shutdown", "shutdown.ok",
                "level", "stt.partial", "device.changed", "permission.status", "permission.request",
-               "permission.denied", "transcribe.file", "transcribe.file.done",
+               "permission.denied", "transcribe.file", "transcribe.file.started", "transcribe.file.done",
                "secret.get", "secret.put", "secret.delete", "calendar.query", "calendar.events", "calendar.changed"]
     },
     "id": { "type": "string" },
@@ -41,6 +41,7 @@
     { "if": { "properties": { "t": { "const": "permission.request" } }, "required": ["t"] }, "then": { "properties": { "body": { "$ref": "#/$defs/permissionMessage" } } } },
     { "if": { "properties": { "t": { "const": "permission.denied" } }, "required": ["t"] }, "then": { "properties": { "body": { "$ref": "#/$defs/permissionDenied" } } } },
     { "if": { "properties": { "t": { "const": "transcribe.file" } }, "required": ["t"] }, "then": { "properties": { "body": { "$ref": "#/$defs/transcribeFile" } } } },
+    { "if": { "properties": { "t": { "const": "transcribe.file.started" } }, "required": ["t"] }, "then": { "properties": { "body": { "$ref": "#/$defs/transcribeFileStarted" } } } },
     { "if": { "properties": { "t": { "const": "transcribe.file.done" } }, "required": ["t"] }, "then": { "properties": { "body": { "$ref": "#/$defs/transcribeFileDone" } } } },
     { "if": { "properties": { "t": { "const": "calendar.query" } }, "required": ["t"] }, "then": { "required": ["id"], "properties": { "body": { "$ref": "#/$defs/calendarQuery" } } } },
     { "if": { "properties": { "t": { "const": "calendar.events" } }, "required": ["t"] }, "then": { "required": ["re"], "properties": { "body": { "$ref": "#/$defs/calendarEvents" } } } },
@@ -142,6 +143,13 @@
       "required": ["job_id", "path", "stream"],
       "properties": {
         "job_id": { "type": "string" }, "path": { "type": "string" }, "stream": { "$ref": "#/$defs/stream" }, "stt": { "type": "object" }
+      }
+    },
+    "transcribeFileStarted": {
+      "type": "object", "required": ["job_id", "duration_samples"],
+      "properties": {
+        "job_id": { "type": "string" },
+        "duration_samples": { "type": "integer", "minimum": 1, "maximum": 172800000 }
       }
     },
     "transcribeFileDone": {

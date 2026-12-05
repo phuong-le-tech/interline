@@ -64,25 +64,14 @@ public final class WhisperTranscriber: Transcriber {
     public func transcribeFile(_ url: URL, stream: UInt8, policy: STTPolicy,
                                emit: @escaping (TranscriptEvent) -> Void) throws -> (segments: Int, durationSamples: Int) {
         guard let modelPath = policy.modelPath else { throw ModelLoadError("transcribe.file carries no stt.model_path") }
-        // shortcut: offline PCM stays in memory, stream decoding when long imports need a lower memory ceiling.
-        let wav = try AudioFileDecoder.read(url)
-        let pcm = try PCMConverter().convert(interleaved: wav.samples, sampleRate: wav.sampleRate, channels: wav.channels)
         return try queue.sync {
             var imported = policy
             imported.partials = false
             let chunker = try makeChunker(stream: stream, policy: imported, model: try loadModel(at: modelPath),
                                           startAt: 0, live: false, emit: emit)
-            var index = 0
-            while index * AudioConstants.frameSamples < pcm.count {
-                let start = index * AudioConstants.frameSamples
-                let slice = Array(pcm[start..<min(start + AudioConstants.frameSamples, pcm.count)])
-                let padded = slice + [Int16](repeating: 0, count: AudioConstants.frameSamples - slice.count)
-                chunker.process(AudioFrame(stream: stream, flags: 0, seq: UInt32(index), firstSample: UInt64(start),
-                                           hostTimeNS: 0, pcm: padded))
-                index += 1
-            }
+            let samples = try AudioFileDecoder.frames(url, stream: stream) { frame in chunker.process(frame) }
             chunker.flush()
-            return (chunker.finals, pcm.count)
+            return (chunker.finals, samples)
         }
     }
 

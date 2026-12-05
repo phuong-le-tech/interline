@@ -80,6 +80,7 @@ public class RecordingService implements CaptureListener {
 
     private String importedMeeting;
     private long importStartedAt;
+    private long importDurationMs;
     private AudioCapture capture;
     private boolean agentConnected;
     private volatile AgentInfo agent;
@@ -210,6 +211,7 @@ public class RecordingService implements CaptureListener {
                 store.setStatus(id, MeetingStatus.PROCESSING, clock.millis());
                 importedMeeting = id;
                 importStartedAt = clock.millis();
+                importDurationMs = 0;
                 events.publish("recording.state", Map.of("meetingId", id, "state", "processing"));
                 try { capture.transcribeFile(id, file.toString(), StreamKind.SYSTEM, properties.stt().language()); }
                 catch (RuntimeException e) { importFailed(id, "import_failed", "Cannot start audio transcription"); }
@@ -348,6 +350,17 @@ public class RecordingService implements CaptureListener {
     // ---- internals ----------------------------------------------------------------------------------------
 
     private static final long SAMPLES_PER_MS = 16;
+
+    @Override public synchronized void importStarted(String jobId, long durationSamples) {
+        if (!jobId.equals(importedMeeting)) return;
+        if (durationSamples <= 0 || durationSamples > 3L * 60 * 60 * 16000) {
+            importFailed(jobId, "invalid_audio_duration", "Audio must contain at most 3 hours");
+            capture.cancelImport(jobId);
+            return;
+        }
+        importDurationMs = durationSamples / SAMPLES_PER_MS;
+        events.publish("import.progress", Map.of("meetingId", jobId, "state", "processing", "durationMs", importDurationMs));
+    }
 
     @Override public synchronized void importedSegment(String jobId, FinalSegment segment) {
         if (jobId.equals(importedMeeting)) {
@@ -501,7 +514,7 @@ public class RecordingService implements CaptureListener {
     private void tick() {
         try {
             synchronized (this) {
-                if (importedMeeting != null && clock.millis() - importStartedAt > 30 * 60 * 1000L) {
+                if (importedMeeting != null && clock.millis() - importStartedAt > 30 * 60 * 1000L + 3 * importDurationMs) {
                     String timedOut = importedMeeting;
                     importFailed(timedOut, "timeout", "Audio transcription timed out; import the audio again");
                     agentConnected = false;

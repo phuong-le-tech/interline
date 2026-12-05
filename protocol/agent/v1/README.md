@@ -5,3 +5,5 @@
 `schema.json` is deliberately an empty schema skeleton. The rejection assertion in `GoldenTest` fails until the implementation supplies the real M0 contract. Passing validation against the empty schema is not completion evidence.
 
 The corpus is synthetic and has no audio recording or credential. Existing examples are append-only under ADR-002.
+
+Offline import agents may announce `transcribe.file.started` with `job_id` and validated `duration_samples` (16 kHz, at most three hours) before finals. Receivers that do not recognize this additive event ignore it. The core uses the duration for its import deadline; an older agent that omits it retains the fallback deadline.

@@ -232,6 +232,10 @@ public final class AgentPlatformCapabilities implements PlatformCapabilities, Au
                 if (!"calendar".equals(body.path("permission").asText())) listener.permissionDenied(body.path("session_id").asText(null),
                     body.path("permission").asText(), body.path("detection").asText(), body.path("settings_uri").asText());
             }
+            case "transcribe.file.started" -> {
+                String jobId = body.path("job_id").asText();
+                if (pendingImports.containsKey(jobId)) listener.importStarted(jobId, body.path("duration_samples").asLong());
+            }
             case "transcribe.file.done" -> {
                 String jobId = body.path("job_id").asText();
                 pendingImports.remove(jobId);

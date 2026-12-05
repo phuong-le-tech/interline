@@ -56,11 +56,19 @@ import Foundation
         chunker.flush()
         precondition(abs(total - 7200 * 16000) < 512 && finalCount > 200 && lastEnd > 7190 * 16000,
                      "Long audio lost samples or segment offsets")
+        try AudioFileDecoder.validate(frames: 10800 * 4000, rate: 4000, channels: 1)
         do {
             try AudioFileDecoder.validate(frames: 10801 * 4000, rate: 4000, channels: 1)
             preconditionFailure("Audio beyond three hours must be rejected")
         } catch { precondition(error.localizedDescription.contains("3 hour")) }
         print("PASS two-hour bounded frames and segment offsets; rejects beyond three hours")
+        let oversized = try FileHandle(forWritingTo: longURL)
+        try oversized.truncate(atOffset: 100 * 1024 * 1024 + 1); try oversized.close()
+        do {
+            _ = try AudioFileDecoder.frames(longURL, stream: 1) { _ in preconditionFailure("Oversized input decoded samples") }
+            preconditionFailure("Audio beyond 100 MiB must be rejected")
+        } catch { precondition(error.localizedDescription.contains("100 MiB")) }
+        print("PASS rejects oversized input before decoding")
         do {
             _ = try AudioFileDecoder.frames(directory.appendingPathComponent("invalid.mp3"), stream: 1) { _ in }
             preconditionFailure("Invalid audio was accepted")
