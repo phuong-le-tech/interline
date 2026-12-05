@@ -63,6 +63,15 @@ class M2SearchExportTest {
         });
     }
 
+    @Test void transcriptCorrectionsKeepIdsAndReindexExport() {
+        String path = "/meetings/" + golden.meetingId();
+        ok(call(port, "PATCH", path + "/segments/1002", "{\"text\":\"Correctionunique\"}"), "correct");
+        assertThat(ids(results("Correctionunique"), "segment")).containsExactly("1002");
+        assertThat(call(port, "GET", path + "/export?transcript=true", null).body()).contains("Correctionunique");
+        assertThat(call(port, "PATCH", path + "/segments/999999", "{\"text\":\"x\"}").status()).isEqualTo(404);
+        assertThat(call(port, "PATCH", path + "/segments/1002", "{\"text\":\" \"}").status()).isEqualTo(400);
+    }
+
     @Test void AC17_search_noMatchGivesAnEmptyResultList() {
         assertThat(results("zzzabsentzzz")).isEmpty();
     }
