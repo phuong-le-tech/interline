@@ -46,6 +46,16 @@ public final class AiStore {
                         rs.getInt(5) != 0)).list());
     }
 
+    public boolean correctSegment(String meetingId, long id, String text) {
+        return database.write(db -> db.sql("UPDATE transcript_segments SET original_text = COALESCE(original_text, text), text = ? WHERE meeting_id = ? AND id = ?")
+                .params(text, meetingId, id).update() == 1);
+    }
+
+    public boolean renameSpeaker(String meetingId, long segmentId, String label) {
+        return database.write(db -> db.sql("UPDATE speakers SET label = ? WHERE meeting_id = ? AND id = (SELECT speaker_id FROM transcript_segments WHERE meeting_id = ? AND id = ?)")
+                .params(label, meetingId, meetingId, segmentId).update() == 1);
+    }
+
     public Optional<String> meetingLanguage(String meetingId) {
         return database.read(db -> db.sql("SELECT language FROM meetings WHERE id = ?").param(meetingId)
                 .query(String.class).optional());

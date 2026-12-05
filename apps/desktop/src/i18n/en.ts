@@ -4,6 +4,8 @@ export const en = {
   "delete_addition_named": "Delete: {text}",
   "dismiss_action_named": "Dismiss: {text}",
 
+  "edit_segment": "Edit segment",
+  "rename_speaker": "Rename speaker",
   "accept_addition": "Accept",
   "note_template": "Template",
   "default_template": "Default template",

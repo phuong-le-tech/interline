@@ -63,6 +63,66 @@ class M2SearchExportTest {
         });
     }
 
+    @Test void transcriptCorrectionsKeepIdsAndReindexExport() {
+        String path = "/meetings/" + golden.meetingId();
+        ok(call(port, "PATCH", path + "/segments/1002", "{\"text\":\"Correctionunique\"}"), "correct");
+        assertThat(ids(results("Correctionunique"), "segment")).containsExactly("1002");
+        assertThat(call(port, "GET", path + "/export?transcript=true", null).body()).contains("Correctionunique");
+        assertThat(call(port, "PATCH", path + "/segments/999999", "{\"text\":\"x\"}").status()).isEqualTo(404);
+        assertThat(call(port, "PATCH", path + "/segments/1002", "{\"text\":\" \"}").status()).isEqualTo(400);
+    }
+
+    @Test void speakerRenameAndRepeatedCorrectionPreserveOriginal() throws Exception {
+        String path = "/meetings/" + golden.meetingId();
+        ok(call(port, "PATCH", path + "/segments/1002/speaker", "{\"label\":\"Alice\"}"), "rename");
+        assertThat(call(port, "GET", path + "/transcript", null).body()).contains("Alice");
+        String original;
+        try (var connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + data.resolve("db.sqlite"));
+             var statement = connection.createStatement()) {
+            var before = statement.executeQuery("SELECT text FROM transcript_segments WHERE id=1002");
+            assertThat(before.next()).isTrue();
+            original = before.getString(1);
+            before.close();
+            ok(call(port, "PATCH", path + "/segments/1002", "{\"text\":\"Firstcorrection\"}"), "correct");
+            ok(call(port, "PATCH", path + "/segments/1002", "{\"text\":\"Secondcorrection\"}"), "correct again");
+            var after = statement.executeQuery("SELECT original_text FROM transcript_segments WHERE id=1002");
+            assertThat(after.next()).isTrue();
+            assertThat(after.getString(1)).isEqualTo(original);
+        }
+        assertThat(ids(results("Firstcorrection"), "segment")).isEmpty();
+        assertThat(context.getBean(app.interline.persistence.AiStore.class).segments(golden.meetingId()))
+                .anySatisfy(segment -> {
+                    assertThat(segment.id()).isEqualTo(1002);
+                    assertThat(segment.text()).isEqualTo("Secondcorrection");
+                    assertThat(segment.speaker()).isEqualTo("Alice");
+                });
+    }
+
+    @Test void transcriptEditsRejectOversizedValuesAndAcceptLimits() {
+        String path = "/meetings/" + golden.meetingId() + "/segments/1002";
+        assertThat(call(port, "PATCH", path, "{\"text\":\"" + "x".repeat(10_001) + "\"}").status()).isEqualTo(400);
+        assertThat(call(port, "PATCH", path + "/speaker", "{\"label\":\"" + "x".repeat(201) + "\"}").status()).isEqualTo(400);
+        ok(call(port, "PATCH", path, "{\"text\":\"" + "x".repeat(10_000) + "\"}"), "limit text");
+        ok(call(port, "PATCH", path + "/speaker", "{\"label\":\"" + "x".repeat(200) + "\"}"), "limit label");
+    }
+
+    @Test void speakerRenameAppliesToEverySegmentOfItsStream() throws Exception {
+        try (var connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + data.resolve("db.sqlite"));
+             var statement = connection.createStatement()) {
+            statement.executeUpdate("INSERT INTO transcript_segments(meeting_id,speaker_id,agent_seg,start_ms,end_ms,text,model) "
+                    + "SELECT meeting_id,speaker_id,'rename-peer',99999,100000,'Peer','golden' FROM transcript_segments WHERE id=1002");
+        }
+        var store = context.getBean(app.interline.persistence.AiStore.class);
+        var before = store.segments(golden.meetingId());
+        String speaker = before.stream().filter(s -> s.id() == 1002).findFirst().orElseThrow().speaker();
+        var sameStream = before.stream().filter(s -> s.speaker().equals(speaker)).map(s -> s.id()).toList();
+        assertThat(sameStream.size()).isGreaterThan(1);
+        ok(call(port, "PATCH", "/meetings/" + golden.meetingId() + "/segments/1002/speaker", "{\"label\":\"Alice\"}"), "rename");
+        assertThat(store.segments(golden.meetingId())).allSatisfy(segment ->
+                assertThat(segment.speaker()).isEqualTo(sameStream.contains(segment.id()) ? "Alice" :
+                        before.stream().filter(s -> s.id() == segment.id()).findFirst().orElseThrow().speaker()));
+    }
+
     @Test void AC17_search_noMatchGivesAnEmptyResultList() {
         assertThat(results("zzzabsentzzz")).isEmpty();
     }

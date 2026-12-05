@@ -58,6 +58,7 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
   const [transcript, setTranscript] = useState<{ id: number; speaker: string; startMs: number; text: string }[]>([]);
   const journalRef = useRef<Journal | undefined>(undefined);
   const revsRef = useRef<Map<string, number>>(new Map());
+  const [transcriptEdit, setTranscriptEdit] = useState<{ id: number; speaker: boolean; value: string }>();
   const transcriptRef = useRef<HTMLUListElement | null>(null);
 
   const refreshBlocks = useCallback(async () => {
@@ -295,6 +296,22 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
               data-highlighted={highlightedSegment === seg.id}
             >
               <span className="mono">{formatClock(seg.startMs)}</span> <strong>{seg.speaker}</strong> {seg.text}
+              <button type="button" aria-label={`${t('edit_segment')} - ${seg.speaker} ${formatClock(seg.startMs)} (${seg.id})`} onClick={() => setTranscriptEdit({ id: seg.id, speaker: false, value: seg.text })}>{t('edit_segment')}</button>
+              <button type="button" aria-label={`${t('rename_speaker')} - ${seg.speaker} ${formatClock(seg.startMs)} (${seg.id})`} onClick={() => setTranscriptEdit({ id: seg.id, speaker: true, value: seg.speaker })}>{t('rename_speaker')}</button>
+              {transcriptEdit?.id === seg.id && <form onSubmit={(event) => {
+                event.preventDefault();
+                const edit = transcriptEdit;
+                void perform(async () => {
+                  if (edit.speaker) await client.renameSpeaker(meetingId, edit.id, edit.value);
+                  else await client.correctSegment(meetingId, edit.id, edit.value);
+                  setTranscript(await client.transcript(meetingId));
+                  setTranscriptEdit(undefined);
+                });
+              }}>
+                <label>{t(transcriptEdit.speaker ? 'rename_speaker' : 'edit_segment')}<input autoFocus value={transcriptEdit.value} onChange={(e) => setTranscriptEdit({ ...transcriptEdit, value: e.target.value })} onKeyDown={(e) => { if (e.key === 'Escape') setTranscriptEdit(undefined); }} /></label>
+                <button type="submit" disabled={busy || !transcriptEdit.value.trim()}>{t('save')}</button>
+                <button type="button" onClick={() => setTranscriptEdit(undefined)}>{t('cancel')}</button>
+              </form>}
             </li>
           ))}
         </ul>
