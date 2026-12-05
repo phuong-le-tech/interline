@@ -271,6 +271,8 @@ export function App() {
   const startRecording = async (meetingId: string) => {
     if (!client) return;
     setSelectedMeetingId(meetingId);
+    setHighlightedSegmentId(undefined);
+    setView('notes'); // The note is the recording surface (prototype screen 02).
     setBanners({});
     setTranscript(EMPTY_TRANSCRIPT);
     setState('starting');
@@ -396,7 +398,7 @@ export function App() {
         <>
           <button type="button" className="btn-quiet" onClick={() => setView(view === 'models' ? 'live' : 'models')}>{t('models')}</button>
           <p role="status" className={`stamp motion-enter chip ${status === 'idle' ? 'chip-neutral' : `chip-${stateTone(state)}`}`}>{stateLabel(status, t)}</p>
-          {view !== 'live' && recordButton}
+          {view !== 'live' && !busy && recordButton}
         </>
       )}>
       {!client && slowStart && <p>{t('starting_app')}</p>}
@@ -471,12 +473,14 @@ export function App() {
       )}
     </Shell>
     {busy && (
+      <>
+      <TranscriptPeek transcript={transcript} />
       <div className="recorder-dock">
-        <TranscriptPeek transcript={transcript} />
         <Recorder levels={levels} canStop={!!client && (state === 'recording' || state === 'paused')} canPause={!controlPending && (state === 'recording' || state === 'paused')}
           paused={state === 'paused'} elapsedMs={recordingClock?.elapsedMs} atWallMs={recordingClock?.atWallMs}
           onPause={() => void pauseOrResume(false)} onResume={() => void pauseOrResume(true)} onStop={() => void stop()} />
       </div>
+      </>
     )}
     </>
   );

@@ -321,6 +321,8 @@ export const en = {
   "recording_time": "Recording time",
   "peek_expand": "Show transcript",
   "peek_collapse": "Hide transcript",
+  "segments_count": "{count} segments",
+  "write_as_you_think": "Write as you think",
   "group_actions": "Actions",
   "group_passages": "Passages",
   "palette_hints": "Up/Down move   Enter open   Esc close",

@@ -1,4 +1,4 @@
-import { useI18n } from '../i18n/useI18n';
+import { stateLabel, useI18n } from '../i18n/useI18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CoreClient, type Meeting, type Block, type BlockPayload as ApiBlockPayload, type Provider, type ActionItem, type Template } from '../coreClient';
 import { openJournal, replay, submitEdit, type BlockPayload as JournalPayload, type Journal } from './journal';
@@ -64,19 +64,19 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
   const transcriptRef = useRef<HTMLUListElement | null>(null);
 
   const refreshBlocks = useCallback(async () => {
+    // Providers can wait on the capture agent (secret store): they never hold the editor back while recording.
+    void Promise.all([client.providers(), client.templates()])
+      .then(([p, templates]) => { setProviders(p); setTemplates(templates); })
+      .catch(() => undefined);
     try {
-      const [b, t, p, a, templates] = await Promise.all([
+      const [b, t, a] = await Promise.all([
         client.blocks(meetingId),
         client.transcript(meetingId),
-        client.providers(),
         client.actions(meetingId),
-        client.templates(),
       ]);
       setBlocks(b);
       setActions(a);
-      setTemplates(templates);
       setTranscript(t.map((s) => ({ id: s.id, speaker: s.speaker, startMs: s.startMs, text: s.text })));
-      setProviders(p);
       for (const block of b) {
         revsRef.current.set(block.id, block.client_rev);
       }
@@ -185,7 +185,7 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
   }, [highlightedSegment]);
 
   if (loading) {
-    return <p role="status">{t('loading_notes')}</p>;
+    return <p className="paper-hint" aria-busy="true">{t('loading_notes')}</p>; // Not a live region: the app status chip is the one status while recording starts.
   }
 
   const started = meeting?.startedAt != null ? new Date(meeting.startedAt) : undefined;
@@ -208,6 +208,8 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
     />
   );
 
+  // While capturing, the paper is a plain notebook (prototype screen 02): enhancement controls wait for the end.
+  const live = meeting != null && ['starting', 'recording', 'paused'].includes(meeting.status);
   return (
     <section className="notes-view">
       <Brief key={briefVersion} client={client} meetingId={meetingId} />
@@ -219,6 +221,8 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
             {minutes != null && <span>{new Intl.NumberFormat(language, { style: 'unit', unit: 'minute', unitDisplay: 'narrow' }).format(minutes)}</span>}
           </p>
           <h1 className="paper-title">{meeting?.title || t('untitled')}</h1>
+          {live && <p className={`recording-stamp${meeting?.status === 'paused' ? ' paused' : ''}`}><span className="rec-dot" aria-hidden="true" />{stateLabel(meeting!.status, t)}</p>}
+          {!live && <>
           <div className="notes-toolbar">
             <label>{t('note_template')}<select value={templateId} onChange={(e) => setTemplateId(e.target.value)} disabled={enhancing || busy}>
               <option value="">{t('default_template')}</option>
@@ -239,16 +243,19 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
             {enhancing && <span className="enhancing">{t('enhancing')}</span>}
             {!hasProvider && <span className="paper-hint">{t('configure_provider')}</span>}
           </div>
+          </>}
         </header>
         {Boolean(error) && <p role="alert">{errorMessage(error)}</p>}
         {!coreAlive && <Banner role="status">{t('engine_restarting')}</Banner>}
         <div className="paper-body">
+          {!live && <>
           <p className="promise">{t('promise_line')}</p>
           <p className="legend" aria-hidden="true">
             <span className="legend-mine">{t('legend_mine')}</span>
             <span className="legend-ai">{t('legend_ai')}</span>
           </p>
-          <p className="section-label">{t('my_notes')}</p>
+          </>}
+          <p className="section-label notes-label">{t('my_notes')}{live && <span>{t('write_as_you_think')}</span>}</p>
           <UserEditor anchorTime={anchorTime} recordingStartedAt={meeting?.status === 'recording' ? meeting.startedAt : null} blocks={userBlocks} onChange={sendBlock} />
           {mode === 'enhanced' && (
             <>
@@ -290,7 +297,7 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
         {copied && <p role="status">{t('copied')}</p>}
         <div className="dialog-actions"><button type="button" onClick={() => setDraft(undefined)}>{t('cancel')}</button><button type="button" disabled={busy} onClick={() => void perform(async () => copy(`${draft.subject}\n\n${draft.body}`))}>{t('copy')}</button></div>
       </Dialog>}
-      <section className="transcript">
+      {!live && <section className="transcript">
         <h2 className="section-label">{t('transcript')}</h2>
         <ul aria-label={t('transcript')} ref={transcriptRef}>
           {transcript.map((seg) => (
@@ -319,7 +326,7 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
             </li>
           ))}
         </ul>
-      </section>
+      </section>}
     </section>
   );
 }

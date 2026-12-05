@@ -205,9 +205,11 @@ test.describe('design capture', () => {
     });
     await step('recording', async () => {
       await expect(page.getByRole('status').first()).toHaveText('recording');
-      await expect(page.getByRole('list', { name: 'Transcript' }).getByRole('listitem').first()).toBeVisible({ timeout: 20_000 });
       await page.waitForTimeout(2_000);
-      await shot(page, '34-recording-bar-live-transcript', { narrowToo: true });
+      await shot(page, '34-recording-bar', { narrowToo: true });
+      await page.getByRole('button', { name: 'Show transcript' }).click();
+      await expect(page.getByRole('list', { name: 'Transcript' }).getByRole('listitem').first()).toBeVisible({ timeout: 20_000 });
+      await shot(page, '34-recording-live-transcript');
     });
     await step('capture-restarting', async () => {
       await page.waitForTimeout(500);

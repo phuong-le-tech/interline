@@ -26,8 +26,8 @@ test('first Record waits for Continue; the same meeting skips the reminder after
     const id = (await first.json() as { meetingId: string }).meetingId;
     expect(acknowledgements).toHaveLength(1);
     expect(acknowledgements[0]).toContain(`/meetings/${id}/consent-ack`);
-    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeEnabled();
-    await page.getByRole('button', { name: 'Stop', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Finish', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Finish', exact: true }).click();
     await expect(page.getByRole('status')).toHaveText('done');
     await page.reload();
     await page.getByRole('list', { name: 'Meetings', exact: true }).getByRole('button', { name: 'Open notes' }).first().click();
@@ -80,8 +80,8 @@ test('Cancel and Escape leave no acknowledgement or recording; opt out skips a n
       && response.url().endsWith('/settings/consent'));
     await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
     expect((await saved).ok()).toBe(true);
-    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeEnabled();
-    await page.getByRole('button', { name: 'Stop', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Finish', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Finish', exact: true }).click();
     await expect(page.getByRole('status')).toHaveText('done');
     await page.reload();
     await page.getByLabel('Meeting title', { exact: true }).fill('New meeting after opting out');

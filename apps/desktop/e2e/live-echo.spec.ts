@@ -37,6 +37,8 @@ test('AC5_suppressedRowRemovedAndNeverReadded', async ({ page }, info) => {
       await page.getByRole('dialog').getByRole('button', { name: 'Continue', exact: true }).click();
       await expect(page.getByRole('status')).toHaveText('recording');
 
+      await page.getByRole('button', { name: 'Show transcript', exact: true }).click();
+
       const transcript = page.getByRole('list', { name: 'Transcript', exact: true });
       const echoRows = transcript.getByRole('listitem').filter({ hasText: ECHO_TEXT });
       const soloRows = transcript.getByRole('listitem').filter({ hasText: SOLO_TEXT });

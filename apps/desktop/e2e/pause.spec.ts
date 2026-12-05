@@ -8,7 +8,6 @@ test('pause freezes the recorder and resumed notes retain the audio timeline', a
   await page.getByRole('button', { name: 'Record', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeEnabled();
-  await page.getByRole('button', { name: 'Open notes', exact: true }).click();
   const editor = page.getByRole('textbox', { name: 'Notes', exact: true });
   await editor.fill('Before pause');
   await expect.poll(() => stack.query<{ anchor_ms: number }>('SELECT anchor_ms FROM note_blocks WHERE plain_text=?', 'Before pause').length).toBe(1);
@@ -29,6 +28,6 @@ test('pause freezes the recorder and resumed notes retain the audio timeline', a
   const resume = stack.query<{ at_ms: number }>("SELECT at_ms FROM timeline_markers WHERE kind='resume'")[0].at_ms;
   expect(after).toBeGreaterThanOrEqual(resume);
   expect(after - before).toBeGreaterThanOrEqual(1500);
-  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await page.getByRole('button', { name: 'Finish', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Record', exact: true })).toBeEnabled();
 });

@@ -323,6 +323,8 @@ export const fr = {
   "recording_time": "Durée d’enregistrement",
   "peek_expand": "Afficher la transcription",
   "peek_collapse": "Masquer la transcription",
+  "segments_count": "{count} segments",
+  "write_as_you_think": "Écrivez au fil de la pensée",
   "group_actions": "Actions",
   "group_passages": "Passages",
   "palette_hints": "Haut/Bas déplacer   Entrée ouvrir   Échap fermer",

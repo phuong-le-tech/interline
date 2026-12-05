@@ -43,7 +43,7 @@ describe('Recorder', () => {
     const me = screen.getByRole('meter', { name: 'Me' });
     expect(me.querySelectorAll('[data-lit="true"]')).toHaveLength(8);
     expect(screen.getByRole('meter', { name: 'Them' }).querySelectorAll('[data-lit="true"]')).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
     expect(onStop).toHaveBeenCalledOnce();
   });
 });

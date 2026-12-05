@@ -2,7 +2,7 @@
 .recorder-dock {
   position: fixed;
   inset-block-end: var(--space-5);
-  inset-inline: var(--rail-width) 0;
+  inset-inline: var(--rail-width) 48px;
   z-index: 5;
   display: flex;
   flex-direction: column;
@@ -17,7 +17,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-5);
   background: var(--surface);
   border: 1px solid var(--outer-edge);
   border-radius: var(--radius-pill);
@@ -27,7 +27,10 @@
 .recorder.paused .rec-dot { background: var(--ochre); }
 .recorder.paused [role='status'] { color: var(--ochre-ink); font-size: var(--text-label); }
 .recorder.paused .ticks i[data-lit='true'] { background: var(--border); }
-.rec-timer { font-family: var(--font-mono); font-size: var(--text-ui); font-weight: var(--weight-data); min-width: 5ch; }
+.rec-timer { font-family: var(--font-mono); font-size: var(--text-data); letter-spacing: 0.06em; font-variant-numeric: tabular-nums; min-width: 5ch; }
+.recorder-divider { height: 24px; border-inline-start: 1px solid var(--separator); }
+.pause-button { width: 44px; padding: 0; display: grid; place-items: center; }
+.finish { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 88px; }
 
 .meters { display: flex; align-items: center; gap: var(--space-4); }
 .meters .meter-row { gap: var(--space-2); }
@@ -36,22 +39,30 @@
 .meters .ticks i { width: 3px; height: 14px; border-radius: var(--radius-pill); background: var(--border); }
 .meters .ticks i[data-lit='true'] { background: var(--signal); }
 
-.peek { width: min(36rem, calc(100vw - var(--rail-width) - var(--space-8))); background: var(--surface); border: 1px solid var(--outer-edge); border-radius: var(--radius-surface); box-shadow: var(--elevation-soft); display: flex; flex-direction: column; }
-.peek-toggle { align-self: flex-start; min-height: 44px; color: var(--muted); }
-.peek ul { list-style: none; margin: 0; padding: 0 var(--space-4) var(--space-3); max-height: 48px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: var(--space-1); }
-.peek.open ul { max-height: 200px; overflow-y: auto; justify-content: flex-start; }
-.peek li { --enter-rise: 8px; animation: enter var(--dur-enter) var(--motion-out) both; }
+/* Transcript rail: a 48 px edge with a vertical count, 224 px when open. Width is the only thing that moves. */
+.peek { position: fixed; inset-block: var(--topbar-height) 0; inset-inline-end: 0; z-index: 4; width: 48px; overflow: hidden; background: var(--bg); border-inline-start: 1px solid var(--separator); display: flex; flex-direction: column; }
+.peek.open { width: 224px; }
+@media (prefers-reduced-motion: no-preference) { .peek:not(:has(.peek-toggle:focus-visible)) { transition: width 260ms var(--motion-spring); } }
+.peek-head { display: flex; flex-direction: column; align-items: center; gap: var(--space-5); padding-top: var(--space-3); }
+.peek.open .peek-head { flex-direction: row; justify-content: space-between; padding: var(--space-3) var(--space-2) 0 var(--space-4); }
+.peek-toggle { width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; color: var(--muted); }
+.peek.open .peek-toggle { order: 2; }
+.peek-count { color: var(--muted); font-size: var(--text-data); letter-spacing: 0.06em; white-space: nowrap; writing-mode: vertical-rl; }
+.peek.open .peek-count { writing-mode: horizontal-tb; }
+.peek ul { list-style: none; margin: 0; padding: var(--space-3) var(--space-3) var(--space-5) var(--space-4); overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-3); min-width: 224px; box-sizing: border-box; }
+.peek li { --enter-rise: 8px; animation: enter var(--dur-enter) var(--motion-out) both; font-size: var(--text-label); line-height: 1.5; }
 .peek li strong { display: inline-block; padding: 0 var(--space-2); margin-inline-end: var(--space-1); color: var(--indigo); background: var(--indigo-tint); border-radius: var(--radius-pill); font-size: var(--text-label); font-weight: var(--weight-label); }
 .peek li.partial { color: var(--muted); }
-/* The peek opens with a rise on pointer activation only; a keyboard toggle never animates. */
-@media (prefers-reduced-motion: no-preference) {
-  .peek.open:not(:has(.peek-toggle:focus-visible)) ul { --enter-rise: 8px; animation: enter 260ms var(--motion-spring) both; }
-}
 @media (prefers-reduced-motion: reduce) {
   .peek li { animation: reduced-fade var(--dur-fade) linear both; }
 }
 /* While the dock is shown the feed gets room for the pill and an open peek, so nothing is covered. */
-.app-shell:has(+ .recorder-dock) .main-pane { padding-bottom: 13rem; }
+.app-shell:has(~ .recorder-dock) .main-pane { padding-bottom: 8rem; }
+.app-shell:has(~ .peek) .main-pane { padding-inline-end: 48px; }
 @media (max-width: 760px) {
   .meters .meter-row > span { display: none; }
 }
+.peek ul[hidden] { display: none; }
+.peek.open .peek-count { flex: 1; min-width: 0; white-space: normal; }
+.app-shell:has(~ .peek.open) .main-pane { padding-inline-end: 224px; }
+.app-shell:has(~ .peek.open) ~ .recorder-dock { inset-inline-end: 224px; }

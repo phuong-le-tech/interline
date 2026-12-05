@@ -58,3 +58,10 @@
 .notes-secondary { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-1); padding-bottom: var(--space-4); border-bottom: 1px solid var(--separator); }
 .notes-secondary button, .notes-secondary label { color: var(--muted); padding-inline: var(--space-2); }
 .notes-secondary > button:first-child { margin-inline-start: calc(var(--space-2) * -1); }
+
+.recording-stamp { position: absolute; inset-block-start: var(--space-6); inset-inline-end: var(--space-6); display: inline-flex; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-1) var(--space-3); color: var(--signal); border: 1px solid var(--signal-ring); border-radius: var(--radius-pill); font-size: var(--text-label); font-weight: var(--weight-label); }
+.recording-stamp.paused { color: var(--ochre-ink); border-color: var(--ochre-ring); }
+.recording-stamp.paused .rec-dot { background: var(--ochre); }
+.paper { position: relative; }
+.notes-label { display: flex; justify-content: space-between; gap: var(--space-4); padding-bottom: var(--space-4); border-bottom: 1px solid var(--separator); }
+.notes-label span { color: var(--muted); font-weight: var(--weight-label); }
