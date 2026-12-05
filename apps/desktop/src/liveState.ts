@@ -12,6 +12,7 @@ export type BarState =
   | 'idle'
   | 'starting'
   | 'recording'
+  | 'paused'
   | 'capture restarting'
   | 'stopping'
   | 'done'
@@ -38,6 +39,7 @@ const BAR_STATES: Record<string, BarState> = {
   recovered: 'recovered',
   starting: 'starting',
   recording: 'recording',
+  paused: 'paused',
   degraded: 'capture restarting',
   processing: 'stopping',
   failed: 'error',

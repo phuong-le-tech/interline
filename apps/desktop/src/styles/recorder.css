@@ -24,6 +24,9 @@
   box-shadow: var(--elevation-soft);
 }
 .rec-dot { width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--signal); }
+.recorder.paused .rec-dot { background: var(--ochre); }
+.recorder.paused [role='status'] { color: var(--ochre-ink); font-size: var(--text-label); }
+.recorder.paused .ticks i[data-lit='true'] { background: var(--border); }
 .rec-timer { font-family: var(--font-mono); font-size: var(--text-ui); font-weight: var(--weight-data); min-width: 5ch; }
 
 .meters { display: flex; align-items: center; gap: var(--space-4); }

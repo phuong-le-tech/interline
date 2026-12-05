@@ -18,6 +18,8 @@ interface Props {
   /** The meeting record, for the paper header. The page still works without it. */
   meeting?: Meeting;
   onCoreDown?: () => void;
+  /** Audio uses the session timeline, which includes the pause gap, unlike the visible elapsed timer. */
+  anchorTime?: () => number;
 }
 
 function apiPayload(journal: JournalPayload): ApiBlockPayload {
@@ -34,7 +36,7 @@ function journalPayload(kind: string, position: string, content: string, plainTe
   return { kind, position, content, plainText, anchorMs };
 }
 
-export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meeting }: Props) {
+export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meeting, anchorTime }: Props) {
   const { t, errorMessage, language } = useI18n();
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [providers, setProviders] = useState<Provider[]>([]);
@@ -207,7 +209,7 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
             <span className="legend-ai">{t('legend_ai')}</span>
           </p>
           <p className="section-label">{t('my_notes')}</p>
-          <UserEditor blocks={userBlocks} onChange={sendBlock} />
+          <UserEditor blocks={userBlocks} onChange={sendBlock} anchorTime={anchorTime} />
           {mode === 'enhanced' && (
             <>
               {additions.map(addition)}
@@ -248,6 +250,7 @@ function formatClock(ms: number): string {
 interface UserEditorProps {
   blocks: Block[];
   onChange: (blockId: string, payload: JournalPayload) => void;
+  anchorTime?: () => number;
 }
 
 function positionFor(index: number): string {
@@ -273,10 +276,11 @@ function hex(nibbles: number, variant: boolean = false): string {
 const SAVE_DEBOUNCE_MS = 300;
 const MINUTE_MS = 60_000;
 
-function UserEditor({ blocks, onChange }: UserEditorProps) {
+function UserEditor({ blocks, onChange, anchorTime }: UserEditorProps) {
   const { t } = useI18n();
   const editorRef = useRef<HTMLDivElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const anchors = useRef(new Map<string, number>());
 
   const initialHtml = useMemo(() => {
     if (blocks.length === 0) return '<div data-block-id="' + uuid() + '" data-origin="user"><br></div>';
@@ -291,16 +295,29 @@ function UserEditor({ blocks, onChange }: UserEditorProps) {
     );
     const seen = new Set<string>();
     children.forEach((child, index) => {
-      const existing = blocks[index];
+      const existing = blocks.find((block) => block.id === child.dataset.blockId);
       let id = child.dataset.blockId ?? existing?.id;
       if (!id || seen.has(id)) id = uuid();
+      child.dataset.blockId = id;
       seen.add(id);
       const text = child.innerText ?? '';
-      onChange(id, journalPayload('paragraph', existing?.position ?? positionFor(index), text, text, existing?.anchor_ms ?? 0));
+      onChange(id, journalPayload('paragraph', existing?.position ?? positionFor(index), text, text,
+        existing?.anchor_ms ?? anchors.current.get(id) ?? 0));
     });
   };
 
   const handleInput = () => {
+    if (anchorTime) {
+      const seen = new Set<string>();
+      for (const child of Array.from(editorRef.current?.children ?? [])) {
+        if (!(child instanceof HTMLElement)) continue;
+        let id = child.dataset.blockId ?? uuid();
+        if (seen.has(id)) id = uuid();
+        seen.add(id);
+        child.dataset.blockId = id;
+        if ((child.innerText ?? child.textContent)?.trim() && !anchors.current.has(id)) anchors.current.set(id, Math.floor(anchorTime()));
+      }
+    }
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(save, SAVE_DEBOUNCE_MS);
   };

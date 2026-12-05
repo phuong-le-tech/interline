@@ -1,11 +1,25 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Recorder, formatElapsed } from './Recorder';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('Recorder', () => {
+  it('freezes elapsed time during a pause and continues from the core snapshot on resume', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(10000);
+    const props = { levels: { mic: 0, system: 0 }, canStop: true, onStop: vi.fn() };
+    const view = render(<Recorder {...props} elapsedMs={5000} atWallMs={10000} />);
+    act(() => vi.advanceTimersByTime(2000));
+    expect(screen.getByLabelText('Recording time')).toHaveTextContent('00:07');
+    view.rerender(<Recorder {...props} paused elapsedMs={7000} atWallMs={12000} />);
+    act(() => vi.advanceTimersByTime(30000));
+    expect(screen.getByLabelText('Recording time')).toHaveTextContent('00:07');
+    view.rerender(<Recorder {...props} elapsedMs={7000} atWallMs={42000} />);
+    act(() => vi.advanceTimersByTime(2000));
+    expect(screen.getByLabelText('Recording time')).toHaveTextContent('00:09');
+  });
   it('offers pause while live and resume while paused', () => {
     const onPause = vi.fn();
     const onResume = vi.fn();
