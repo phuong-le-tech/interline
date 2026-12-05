@@ -22,12 +22,13 @@ class AutoEnhanceTest {
                 await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(rows(data,
                         "SELECT status FROM meetings WHERE id = ?", id).getFirst().get("status")).isEqualTo("recording"));
                 assertThat(stub.requests).isEmpty();
-                stub.reply("{\"additions\":[],\"other_points\":[],\"action_items\":[]}");
+                stub.reply("{\"blocks\":[],\"other_points\":[],\"action_items\":[],\"title_suggestion\":null}");
                 call(port, "POST", "/recording/stop", null);
                 await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(rows(data,
                         "SELECT status FROM meetings WHERE id = ?", id).getFirst().get("status")).isEqualTo("done"));
                 if (enabled) {
                     await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(stub.requests).hasSize(1));
+                    await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(call(port, "GET", "/meetings/" + id + "/ai-runs", null).json().get(0).path("status").asText()).isEqualTo("ok"));
                     recording.sessionStopped(id);
                     assertThat(stub.requests).hasSize(1);
                 } else {
