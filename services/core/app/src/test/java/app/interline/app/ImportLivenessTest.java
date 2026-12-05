@@ -70,7 +70,7 @@ class ImportLivenessTest {
                 String id = service.importAudio("test.wav", new ByteArrayInputStream(new byte[]{1}));
                 clock.now += 31 * 60 * 1000;
                 await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> assertThat(capture.cancelled).isEqualTo(id));
-                service.importedSegment(id, new FinalSegment(StreamKind.SYSTEM, "late", 0, 16000, "late", "test", 0));
+                service.importedSegment(id, new FinalSegment(StreamKind.SYSTEM, "late", 0, 16000, "late", "test", 0.0));
                 service.importFinished(id, 1);
                 assertThat(ingest.store().findMeeting(id).orElseThrow().status()).isEqualTo("failed");
                 assertThat(ingest.store().transcript(id)).isEmpty();
