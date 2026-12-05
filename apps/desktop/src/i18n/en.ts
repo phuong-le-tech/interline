@@ -31,6 +31,7 @@ export const en = {
   "auto_enhance": "Automatically enhance completed recordings",
   "auto_enhance_privacy": "Off by default. Enabling this sends notes and transcript excerpts to your configured AI provider after each completed recording.",
   "participants_entry": "Participants (one name per line)",
+  "participants_short": "Participants",
   "ai_usage": "AI usage",
   "token_count": "tokens",
   "estimated_cost": "estimated cost (USD)",

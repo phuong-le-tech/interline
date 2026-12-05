@@ -228,11 +228,13 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
             <button type="button" onClick={enhance} disabled={!hasProvider || enhancing || busy} aria-busy={enhancing}>
               {t('enhance')}
             </button>
-            <button type="button" disabled={busy || enhancing || (aiBlocks.length === 0 && actions.length === 0)} onClick={() => void perform(async () => { await client.undoEnhance(meetingId); await refreshBlocks(); setBriefVersion((v) => v + 1); })}>{t('undo_enhancement')}</button>
-            <button type="button" disabled={busy || enhancing || !aiBlocks.some((b) => b.ai_state === 'proposed')} onClick={() => void perform(async () => { for (const b of aiBlocks.filter((b) => b.ai_state === 'proposed')) await client.acceptBlock(meetingId, b.id); await refreshBlocks(); })}>{t('accept_all')}</button>
-            <button type="button" disabled={busy || enhancing || !hasProvider} onClick={() => void perform(async () => { const result = await client.followUpEmail(meetingId); if (result.status !== 'ok') throw { code: result.status === 'invalid_output' ? 'invalid_output' : undefined }; setDraft(result); })}>{t('followup_draft')}</button>
+          </div>
+          <div className="notes-secondary">
+            <button type="button" className="btn-quiet" disabled={busy || enhancing || (aiBlocks.length === 0 && actions.length === 0)} onClick={() => void perform(async () => { await client.undoEnhance(meetingId); await refreshBlocks(); setBriefVersion((v) => v + 1); })}>{t('undo_enhancement')}</button>
+            <button type="button" className="btn-quiet" disabled={busy || enhancing || !aiBlocks.some((b) => b.ai_state === 'proposed')} onClick={() => void perform(async () => { for (const b of aiBlocks.filter((b) => b.ai_state === 'proposed')) await client.acceptBlock(meetingId, b.id); await refreshBlocks(); })}>{t('accept_all')}</button>
+            <button type="button" className="btn-quiet" disabled={busy || enhancing || !hasProvider} onClick={() => void perform(async () => { const result = await client.followUpEmail(meetingId); if (result.status !== 'ok') throw { code: result.status === 'invalid_output' ? 'invalid_output' : undefined }; setDraft(result); })}>{t('followup_draft')}</button>
             <label><input type="checkbox" checked={withTranscript} onChange={(e) => setWithTranscript(e.target.checked)} />{t('include_transcript')}</label>
-            <button type="button" disabled={busy} onClick={() => void perform(async () => copy(await client.exportMarkdown(meetingId, withTranscript)))}>{t('copy_markdown')}</button>
+            <button type="button" className="btn-quiet" disabled={busy} onClick={() => void perform(async () => copy(await client.exportMarkdown(meetingId, withTranscript)))}>{t('copy_markdown')}</button>
             {copied && <span role="status">{t('copied')}</span>}
             {enhancing && <span className="enhancing">{t('enhancing')}</span>}
             {!hasProvider && <span className="paper-hint">{t('configure_provider')}</span>}

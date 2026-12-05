@@ -33,6 +33,7 @@ export const fr = {
   "auto_enhance": "Enrichir automatiquement les enregistrements terminés",
   "auto_enhance_privacy": "Désactivé par défaut. Cette option envoie les notes et des extraits de transcription au fournisseur IA configuré après chaque enregistrement terminé.",
   "participants_entry": "Participants (un nom par ligne)",
+  "participants_short": "Participants",
   "ai_usage": "Utilisation IA",
   "token_count": "jetons",
   "estimated_cost": "coût estimé (USD)",

@@ -90,7 +90,6 @@ export function Today({ client, onOpenMeeting, onOpenTrash, children }: { client
           } finally { setImporting(false); }
         });
       }} />
-      <button type="button" disabled={busy} onClick={() => picker.current?.click()}>{t('import_audio')}</button>
       {importing && <p role="status">{t('import_processing')}</p>}
       <h3 className="day-heading mono">{t('today')}</h3>
       {Boolean(error) && <p role="alert">{errorMessage(error)}</p>}
@@ -111,9 +110,10 @@ export function Today({ client, onOpenMeeting, onOpenTrash, children }: { client
       <div className="feed-footer">
         <form className="inline-form" onSubmit={(e) => { e.preventDefault(); const t = title.trim(); setTitle(''); void open(async () => { const meeting = await client.createMeeting(t, participants.split('\n').map((name) => name.trim()).filter(Boolean).map((name) => ({ name }))); setParticipants(''); return meeting; }); }}>
           <input aria-label={t('meeting_title')} placeholder={t('meeting_title')} value={title} onChange={(e) => setTitle(e.target.value)} />
-          <textarea aria-label={t('participants_entry')} placeholder={t('participants_entry')} value={participants} onChange={(e) => setParticipants(e.target.value)} />
+          <textarea rows={1} aria-label={t('participants_entry')} placeholder={t('participants_short')} value={participants} onChange={(e) => setParticipants(e.target.value)} />
           <button type="submit" disabled={busy || !title.trim()}>{t('new_meeting')}</button>
         </form>
+        <button type="button" className="btn-quiet" disabled={busy} onClick={() => picker.current?.click()}>{t('import_audio')}</button>
         {host ? (
           <p className="feed-quiet">
             {t('calendar')}: {host}{' '}

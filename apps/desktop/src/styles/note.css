@@ -52,3 +52,9 @@
   .notes-view:not(:has(.segmented :focus-visible)) .ai-addition:nth-of-type(n + 4) { animation-delay: 150ms; }
 }
 /* Reduced motion: the additions simply appear (no animation at all). */
+
+/* Secondary after-meeting actions: one quiet row under the primary controls. */
+.notes-toolbar { border-bottom: 0; padding-bottom: var(--space-2); }
+.notes-secondary { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-1); padding-bottom: var(--space-4); border-bottom: 1px solid var(--separator); }
+.notes-secondary button, .notes-secondary label { color: var(--muted); padding-inline: var(--space-2); }
+.notes-secondary > button:first-child { margin-inline-start: calc(var(--space-2) * -1); }

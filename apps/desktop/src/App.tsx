@@ -353,10 +353,12 @@ export function App() {
   };
 
   // The feed header owns the primary Record; on every other view it sits in the top bar. Never both (one control, one name).
-  const recordButton = (
-    <><label>{t('stt_language')}<select value={sttLanguage ?? ''} disabled={busy} onChange={(event) => setSttLanguage(event.target.value || undefined)}>
+  const recordButton = <button type="button" className="btn-primary" onClick={record} disabled={!client || busy}>{t('record')}</button>;
+  // Per-meeting transcription language: a quiet choice beside the home Record button; the default lives in Settings.
+  const languageChoice = (
+    <select className="record-language" aria-label={t('stt_language')} value={sttLanguage ?? ''} disabled={busy} onChange={(event) => setSttLanguage(event.target.value || undefined)}>
       <option value="">{t('default_stt')}</option><option value="auto">{t('stt_auto')}</option><option value="fr">{t('french')}</option><option value="en">{t('english')}</option>
-    </select></label><button type="button" className="btn-primary" onClick={record} disabled={!client || busy}>{t('record')}</button></>
+    </select>
   );
   const now = new Date();
   const openTrash = () => { setSettingsSection('storage'); setView('settings'); };
@@ -426,7 +428,7 @@ export function App() {
               <p className="mono feed-date">{now.toLocaleDateString(language, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
               <h1>{t(greetingKey(now.getHours()))}</h1>
             </div>
-            {recordButton}
+            <div className="feed-record">{languageChoice}{recordButton}</div>
           </header>
           {client && (
             <Today client={client} onOpenTrash={openTrash} onOpenMeeting={(id) => { void refreshMeetings(client); openMeetingNotes(id); }}>
