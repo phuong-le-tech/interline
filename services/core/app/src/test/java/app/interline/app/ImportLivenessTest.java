@@ -23,6 +23,8 @@ class ImportLivenessTest {
         volatile String cancelled;
         public void start(CaptureRequest request) { }
         public void stop(String id) { }
+        public void pause(String id) { }
+        public void resume(String id) { }
         public boolean acknowledge(StreamKind stream, long seq, int window) { return true; }
         public void transcribeFile(String id, String path, StreamKind stream, String language) { }
         public void cancelImport(String id) { cancelled = id; }
