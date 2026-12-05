@@ -32,3 +32,48 @@ it('wires templates, undo, acceptance, actions and clipboard export', async () =
   await waitFor(() => expect(writeText).toHaveBeenCalledWith('# Note'));
   expect(client.exportMarkdown).toHaveBeenCalledWith('m1', true);
 });
+
+it('anchors new user blocks to the recording clock and keeps the first anchor on later edits', async () => {
+  const putBlock = vi.fn().mockResolvedValue({});
+  const client = { blocks: async () => [], transcript: async () => [], providers: async () => [], actions: async () => [], templates: async () => [], brief: async () => { throw new Error(); }, putBlock };
+  const now = Date.now();
+  render(<Notes client={client as unknown as CoreClient} meetingId="m1" coreAlive meeting={{ id: 'm1', title: 'Meeting', status: 'recording', startedAt: now - 12000, endedAt: null, consentAckAt: null }} />);
+  const editor = await screen.findByRole('textbox', { name: 'Notes' });
+  Object.defineProperty(editor.firstElementChild, 'innerText', { configurable: true, value: 'My words' });
+  fireEvent.input(editor);
+  fireEvent.blur(editor);
+  await waitFor(() => expect(putBlock).toHaveBeenCalled());
+  const first = putBlock.mock.calls[0];
+  expect(first[2].anchor_ms).toBeGreaterThanOrEqual(12000);
+  expect(first[2].anchor_ms).toBeLessThan(14000);
+  fireEvent.input(editor);
+  fireEvent.blur(editor);
+  await waitFor(() => expect(putBlock.mock.calls.length).toBeGreaterThan(1));
+  expect(putBlock.mock.calls.at(-1)?.[2].anchor_ms).toBe(first[2].anchor_ms);
+});
+
+it('edits only the addition and copies a cited follow-up draft on explicit request', async () => {
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+  HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
+  const addition = { id: 'ai1', kind: 'paragraph', origin: 'ai', position: 'a', content: 'Addition', plain_text: 'Addition', client_rev: 1, ai_state: 'proposed', sources: [1] };
+  const client = {
+    blocks: vi.fn().mockResolvedValue([addition]), transcript: async () => [], providers: async () => [{ has_key: true }],
+    actions: async () => [], templates: async () => [], brief: async () => { throw new Error(); },
+    putBlock: vi.fn().mockResolvedValue({}), followUpEmail: vi.fn().mockResolvedValue({ status: 'ok', subject: 'Report', body: 'Please review.', sources: [1] }),
+  };
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  render(<Notes client={client as unknown as CoreClient} meetingId="m1" coreAlive />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'AI addition' }), { target: { value: 'Edited addition' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(client.putBlock).toHaveBeenCalledWith('m1', 'ai1', expect.objectContaining({ plain_text: 'Edited addition' }), 2));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(client.followUpEmail).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Follow-up email draft' }));
+  await screen.findByRole('dialog', { name: 'Follow-up email draft' });
+  expect(screen.getAllByRole('button', { name: /^Source:/ }).length).toBeGreaterThan(1);
+  expect(writeText).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith('Report\n\nPlease review.'));
+});

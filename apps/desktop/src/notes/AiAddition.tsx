@@ -17,13 +17,15 @@ interface Props {
   sources: Source[];
   onSelectSource: (segmentId: number) => void;
   onAccept?: () => void;
+  onEdit?: () => void;
   onDelete?: () => void;
 }
 
-export const AiAddition: React.FC<Props> = ({ blockId, text, state, sources, onSelectSource, onAccept, onDelete }) => {
+export const AiAddition: React.FC<Props> = ({ blockId, text, state, sources, onSelectSource, onAccept, onDelete, onEdit }) => {
   const { t } = useI18n();
   const hintId = `ai-hint-${blockId}`;
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.target !== e.currentTarget) return;
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
       onAccept?.();
@@ -51,6 +53,9 @@ export const AiAddition: React.FC<Props> = ({ blockId, text, state, sources, onS
           <CitationChip key={s.segmentId} segmentId={s.segmentId} label={s.label} onSelect={onSelectSource} />
         ))}
       </p>
+      {onEdit && <button type="button" onClick={onEdit}>{t('edit')}</button>}
+      {onAccept && state === 'proposed' && <button type="button" onClick={onAccept}>{t('accept_addition')}</button>}
+      {onDelete && <button type="button" onClick={onDelete}>{t('delete')}</button>}
       <span id={hintId} className="ai-hint">{t('ai_hint').replace('Mod', modifierGlyph(detectPlatform(navigator)))}</span>
     </div>
   );

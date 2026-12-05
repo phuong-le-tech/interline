@@ -45,7 +45,7 @@ Status: draft 2, 2026-11-13. Decisions marked **[to confirm]** are tech lead ass
 - **US-3.9 (output budget)** An addition stays close to what it completes: at most one line more than the user fragment it hangs under, never more than three sentences, and never a paraphrase of the fragment itself. If the meeting said more, it goes to "Other points", not under my line. Rationale: the promise is that my words lead. Without a budget the model writes three times more than the user did and the page becomes the model's, which is exactly what the product exists to avoid. This budget is a prompt and validation rule, testable: for every addition, `len(addition) <= len(fragment) + one line`, and an addition that only restates its fragment is rejected.
 
 ### E4 - After the meeting
-- **US-4.1** Action items (who, what, due date if said) are extracted and listed, checkable.
+- **US-4.1** Action items (who, what, due date if said) are extracted and listed, checkable. Each action can be reopened or dismissed; only open actions appear in later meeting briefs.
 - **US-4.2** I generate a follow-up email draft that I copy (the app does not send it).
 - **US-4.3** I export the note as Markdown (file or clipboard), with or without the transcript.
 - **US-4.4** I find a meeting through full-text search (notes and transcripts).

@@ -1,6 +1,20 @@
 import type { en } from './en';
 
 export const fr = {
+  "accept_addition": "Accepter",
+  "note_template": "Modèle",
+  "default_template": "Modèle par défaut",
+  "undo_enhancement": "Annuler l’enrichissement",
+  "accept_all": "Tout accepter",
+  "followup_draft": "Brouillon de suivi",
+  "include_transcript": "Inclure la transcription",
+  "copy_markdown": "Copier le Markdown",
+  "copied": "Copié",
+  "edit_addition": "Modifier l’ajout",
+  "action_open": "Ouverte",
+  "action_done": "Terminée",
+  "action_dismissed": "Écartée",
+
   "starting_app": "Démarrage d’Interline...",
   "record": "Enregistrer",
   "stop": "Arrêter",
@@ -66,7 +80,6 @@ export const fr = {
   "consent_reminder": "Un enregistrement peut nécessiter l’accord de chaque participant. Veuillez informer tout le monde avant de continuer.",
   "consent_sentence": "Je souhaite enregistrer cette réunion pour ma prise de notes. Est-ce que tout le monde est d’accord ?",
   "copy": "Copier",
-  "copied": "Copié",
   "consent_checkbox": "Ne plus me le rappeler",
   "continue": "Continuer",
   "cancel": "Annuler",
