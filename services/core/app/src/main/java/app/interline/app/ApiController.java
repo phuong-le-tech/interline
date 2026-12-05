@@ -73,6 +73,18 @@ class ApiController {
         return Map.of("status", "stopping");
     }
 
+    @PostMapping("/recording/pause")
+    Map<String, String> pause() {
+        call(() -> { recording.pause(); return null; });
+        return Map.of("status", "pausing");
+    }
+
+    @PostMapping("/recording/resume")
+    Map<String, String> resume() {
+        call(() -> { recording.resume(); return null; });
+        return Map.of("status", "resuming");
+    }
+
     @GetMapping("/meetings")
     List<Meeting> meetings() {
         return ingest.store().listMeetings().stream()

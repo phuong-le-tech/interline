@@ -57,6 +57,8 @@ public final class AgentPlatformCapabilities implements PlatformCapabilities, Au
     private final CaptureListener listener;
     private final AtomicInteger requestCounter = new AtomicInteger();
     private final Map<String, String> pendingStarts = new ConcurrentHashMap<>();
+    private record SessionControl(String sessionId, String acknowledgement) { }
+    private final Map<String, SessionControl> pendingControls = new ConcurrentHashMap<>();
     private final Map<String, String> pendingImports = new ConcurrentHashMap<>();
     private final Map<String, java.util.concurrent.CompletableFuture<ControlMessage>> pendingExchanges = new ConcurrentHashMap<>();
     private volatile boolean calendarSupported;
@@ -176,6 +178,7 @@ public final class AgentPlatformCapabilities implements PlatformCapabilities, Au
             reason = "handshake_failed";
         } finally {
             source.ready = false;
+            pendingControls.clear();
             calendarSupported = false;
             flush(batch);
             if (!terminated) {
@@ -219,6 +222,7 @@ public final class AgentPlatformCapabilities implements PlatformCapabilities, Au
             case "stt.final" -> StreamKind.fromWireName(body.path("stream").asText()).ifPresent(stream ->
                     onFinal(body, stream));
             case "session.stopped" -> listener.sessionStopped(body.path("session_id").asText());
+            case "session.paused", "session.resumed" -> controlAcknowledged(message);
             case "level" -> StreamKind.fromWireName(body.path("stream").asText()).ifPresent(stream ->
                     listener.level(body.path("session_id").asText(), stream, body.path("rms").asDouble()));
             case "stt.partial" -> StreamKind.fromWireName(body.path("stream").asText()).ifPresent(stream ->
@@ -249,6 +253,11 @@ public final class AgentPlatformCapabilities implements PlatformCapabilities, Au
 
     private void onError(ControlMessage message) {
         JsonNode body = message.body();
+        SessionControl control = message.replyTo() == null ? null : pendingControls.remove(message.replyTo());
+        if (control != null) {
+            listener.sessionFailed(control.sessionId(), "capture_control_failed", body.path("message").asText("Capture control failed"));
+            return;
+        }
         for (var pending : pendingImports.entrySet()) {
             if (pending.getValue().equals(message.replyTo())) {
                 pendingImports.remove(pending.getKey());
@@ -352,6 +361,37 @@ public final class AgentPlatformCapabilities implements PlatformCapabilities, Au
             current.connection.send(ControlMessage.request(nextRequestId(), "session.stop", body));
         } catch (IOException e) {
             listener.sessionStopped(sessionId);
+        }
+    }
+
+    @Override public void pause(String sessionId) { sessionControl("session.pause", sessionId); }
+
+    @Override public void resume(String sessionId) { sessionControl("session.resume", sessionId); }
+
+    private void controlAcknowledged(ControlMessage message) {
+        SessionControl pending = message.replyTo() == null ? null : pendingControls.remove(message.replyTo());
+        if (pending == null) return;
+        JsonNode body = message.body();
+        if (!pending.acknowledgement().equals(message.type()) || !pending.sessionId().equals(body.path("session_id").asText())
+                || !body.path("at_ms").isIntegralNumber() || !body.path("at_ms").canConvertToLong() || body.path("at_ms").asLong() < 0) {
+            listener.sessionFailed(pending.sessionId(), "capture_control_failed", "Invalid capture acknowledgement");
+            return;
+        }
+        if (message.type().equals("session.paused")) listener.sessionPaused(pending.sessionId(), body.path("at_ms").asLong());
+        else listener.sessionResumed(pending.sessionId(), body.path("at_ms").asLong());
+    }
+
+    private void sessionControl(String type, String sessionId) {
+        Link current = link;
+        String id = nextRequestId();
+        pendingControls.put(id, new SessionControl(sessionId, type.equals("session.pause") ? "session.paused" : "session.resumed"));
+        try {
+            if (current == null || !current.ready) throw new IOException("agent disconnected");
+            current.connection.send(ControlMessage.request(id, type,
+                    ControlMessage.nodes().objectNode().put("session_id", sessionId)));
+        } catch (IOException e) {
+            pendingControls.remove(id);
+            listener.sessionFailed(sessionId, "agent_unavailable", "The capture agent did not accept " + type);
         }
     }
 
@@ -473,6 +513,7 @@ public final class AgentPlatformCapabilities implements PlatformCapabilities, Au
             putPerStream(node.putObject("acked"), resume.acked());
             putPerStream(node.putObject("stt_done_until_sample"), resume.sttDoneUntilSample());
             putPerStream(node.putObject("next_seq"), resume.nextSeq());
+            putPerStream(node.putObject("next_sample"), resume.nextSample());
         }
         return body;
     }

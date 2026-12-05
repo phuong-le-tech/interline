@@ -35,12 +35,13 @@ vi.mock('./coreClient', async (importOriginal) => {
 });
 vi.mock('./Today', () => ({ Today: ({ children }: { children: ReactNode }) => children }));
 
-type TrayState = 'idle' | 'recording' | 'warning';
+type TrayState = 'idle' | 'recording' | 'paused' | 'warning';
 type Banners = Partial<Record<PermissionKind, string>>;
 const states: [string, TrayState][] = [
   ['idle', 'idle'],
   ['starting', 'idle'],
   ['recording', 'recording'],
+  ['paused', 'paused'],
   ['degraded', 'warning'],
   ['processing', 'idle'],
   ['done', 'idle'],
@@ -107,6 +108,12 @@ async function emit(name: string, data: CoreEvent['data']) {
 }
 
 describe('App tray state integration', () => {
+  it('updates the recording menu from capture state even while the icon has a permission warning', async () => {
+    await mountApp();
+    await emit('permission.denied', { permission: 'microphone' });
+    await emit('recording.state', { state: 'paused' });
+    expect(trayCalls().at(-1)).toEqual(['set_tray_state', { state: 'warning', recordingState: 'paused', language: 'en' }]);
+  });
   it('automatically resumes one interrupted explicit download, without retrying indefinitely', async () => {
     const model: ModelView = { id: 'small', name: 'Small', kind: 'stt', sizeBytes: 100, state: 'absent', downloadedBytes: 0 };
     core.models = [model];
@@ -140,13 +147,13 @@ describe('App tray state integration', () => {
   });
   it('initializes the native tray to idle exactly once', async () => {
     await mountApp();
-    expect(trayCalls()).toEqual([['set_tray_state', { state: 'idle' }]]);
+    expect(trayCalls()).toEqual([['set_tray_state', { state: 'idle', recordingState: 'idle', language: 'en' }]]);
   });
 
   it('does not repeat its initial invocation during StrictMode effect replay', async () => {
     render(createElement(StrictMode, null, createElement(App)));
     await waitFor(() => expect(core.listener).toBeTypeOf('function'));
-    expect(trayCalls()).toEqual([['set_tray_state', { state: 'idle' }]]);
+    expect(trayCalls()).toEqual([['set_tray_state', { state: 'idle', recordingState: 'idle', language: 'en' }]]);
   });
 
   it('does not invoke again for repeated recording events or unrelated rerenders', async () => {
@@ -158,14 +165,14 @@ describe('App tray state integration', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Models' }));
     view.rerender(createElement(App));
     expect(trayCalls()).toEqual([
-      ['set_tray_state', { state: 'idle' }],
-      ['set_tray_state', { state: 'recording' }],
+      ['set_tray_state', { state: 'idle', recordingState: 'idle', language: 'en' }],
+      ['set_tray_state', { state: 'recording', recordingState: 'recording', language: 'en' }],
     ]);
   });
 
   it('invokes on recording, warning, idle and subsequent recording transitions', async () => {
     await mountApp();
-    const expected: TrayState[] = ['idle'];
+    const expected = [['set_tray_state', { state: 'idle', recordingState: 'idle', language: 'en' }]];
     for (const [state, tray] of [
       ['recording', 'recording'],
       ['degraded', 'warning'],
@@ -173,8 +180,8 @@ describe('App tray state integration', () => {
       ['recording', 'recording'],
     ] as const) {
       await emit('recording.state', { state });
-      expected.push(tray);
-      expect(trayCalls()).toEqual(expected.map((value) => ['set_tray_state', { state: value }]));
+      expected.push(['set_tray_state', { state: tray, recordingState: state, language: 'en' }]);
+      expect(trayCalls()).toEqual(expected);
     }
   });
 
@@ -183,15 +190,19 @@ describe('App tray state integration', () => {
     await emit('recording.state', { state: 'recording' });
     await emit('permission.denied', { permission });
     expect(trayCalls()).toEqual([
-      ['set_tray_state', { state: 'idle' }],
-      ['set_tray_state', { state: 'recording' }],
-      ['set_tray_state', { state: 'warning' }],
+      ['set_tray_state', { state: 'idle', recordingState: 'idle', language: 'en' }],
+      ['set_tray_state', { state: 'recording', recordingState: 'recording', language: 'en' }],
+      ['set_tray_state', { state: 'warning', recordingState: 'recording', language: 'en' }],
     ]);
     await emit('permission.denied', { permission });
     await emit('permission.denied', { permission: permission === 'microphone' ? 'system_audio' : 'microphone' });
     await emit('recording.state', { state: 'idle' });
     await emit('recording.state', { state: 'recording' });
-    expect(trayCalls()).toHaveLength(3);
+    expect(trayCalls()).toHaveLength(5);
+    expect(trayCalls().slice(-2)).toEqual([
+      ['set_tray_state', { state: 'warning', recordingState: 'idle', language: 'en' }],
+      ['set_tray_state', { state: 'warning', recordingState: 'recording', language: 'en' }],
+    ]);
   });
 
   it('never invokes set_tray_state in a browser, including state and permission changes', async () => {

@@ -33,6 +33,25 @@ public final class AudioStore {
         return directory;
     }
 
+    /** End of durable audio on the sample timeline, including sparse pause gaps. */
+    public long endSample(String meetingId, StreamKind stream) {
+        Path directory = directory(meetingId, stream);
+        if (!Files.exists(directory)) return 0;
+        try (var files = Files.list(directory)) {
+            long end = 0;
+            for (Path file : files.toList()) {
+                String name = file.getFileName().toString();
+                if (!name.matches("[0-9]+\\.pcm")) continue;
+                if (Files.isSymbolicLink(file)) throw new IllegalStateException("audio chunk must not be a symbolic link");
+                long index = Long.parseLong(name.substring(0, name.length() - 4));
+                end = Math.max(end, index * SAMPLES_PER_FILE + Files.size(file) / BYTES_PER_SAMPLE);
+            }
+            return end;
+        } catch (IOException e) {
+            throw new UncheckedIOException("cannot inspect meeting audio", e);
+        }
+    }
+
     /** Never follow links or a stored path: a meeting owns only its canonical directory under this root. */
     public void deleteMeeting(String meetingId) {
         Path directory = meetingDirectory(meetingId);

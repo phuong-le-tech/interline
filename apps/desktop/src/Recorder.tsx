@@ -15,19 +15,30 @@ export function formatElapsed(seconds: number): string {
 }
 
 /** The recorder pill (R1): fixed at the bottom centre while a capture is active. Brick is the live hue. */
-export function Recorder({ levels, canStop, onStop }: { levels: Levels; canStop: boolean; onStop: () => void }) {
+export function Recorder({ levels, canStop, canPause = canStop, onStop, paused = false, onPause, onResume, elapsedMs, atWallMs }: {
+  levels: Levels; canStop: boolean; onStop: () => void; paused?: boolean;
+  canPause?: boolean; onPause?: () => void; onResume?: () => void; elapsedMs?: number; atWallMs?: number;
+}) {
   const { t } = useI18n();
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
-    const started = Date.now();
-    const id = setInterval(() => setElapsed(Math.floor((Date.now() - started) / SECOND)), SECOND);
+    const started = atWallMs ?? Date.now();
+    const base = elapsedMs ?? 0;
+    const update = () => setElapsed(Math.floor((base + (paused ? 0 : Date.now() - started)) / SECOND));
+    update();
+    if (paused) return;
+    const id = setInterval(update, SECOND);
     return () => clearInterval(id);
-  }, []);
+  }, [paused, elapsedMs, atWallMs]);
   return (
-    <div className="recorder motion-enter">
+    <div className={`recorder motion-enter${paused ? ' paused' : ''}`}>
       <span className="rec-dot" aria-hidden="true" />
       <time className="rec-timer tnum" aria-label={t('recording_time')}>{formatElapsed(elapsed)}</time>
       <Meters levels={levels} />
+      <button type="button" className="btn-quiet" onClick={paused ? onResume : onPause} disabled={!canPause}>
+        {t(paused ? 'resume' : 'pause')}
+      </button>
+      {paused && <span role="status">{t('paused_privacy')}</span>}
       <button type="button" className="btn-primary" onClick={onStop} disabled={!canStop}>{t('stop')}</button>
     </div>
   );

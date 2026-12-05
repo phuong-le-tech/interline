@@ -71,22 +71,28 @@ final class SystemTapSource {
         try check(AudioDeviceStart(aggregateID, procID), "AudioDeviceStart")
     }
 
+    private(set) var lastStopSucceeded = true
+
     func stop() {
+        var stopped = true
         if aggregateID != kAudioObjectUnknown, let procID {
-            AudioDeviceStop(aggregateID, procID)
-            AudioDeviceDestroyIOProcID(aggregateID, procID)
+            stopped = AudioDeviceStop(aggregateID, procID) == noErr
+            stopped = (AudioDeviceDestroyIOProcID(aggregateID, procID) == noErr) && stopped
         }
         let destroyAggregateStatus = AudioHardwareDestroyAggregateDevice(aggregateID)
         if aggregateID != kAudioObjectUnknown {
+            stopped = (destroyAggregateStatus == noErr) && stopped
             onAggregateDestroyed?(UInt32(aggregateID), "Interline tap", tapFormatDescription, destroyAggregateStatus)
         }
         let destroyTapStatus = AudioHardwareDestroyProcessTap(tapID)
         if tapID != kAudioObjectUnknown {
+            stopped = (destroyTapStatus == noErr) && stopped
             onTapDestroyed?(UInt32(tapID), tapDeviceName, tapFormatDescription, destroyTapStatus)
         }
         procID = nil
         aggregateID = AudioObjectID(kAudioObjectUnknown)
         tapID = AudioObjectID(kAudioObjectUnknown)
+        lastStopSucceeded = stopped
     }
 
     private func check(_ status: OSStatus, _ call: String) throws {

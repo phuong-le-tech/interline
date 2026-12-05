@@ -28,7 +28,7 @@ public final class LifecycleStore {
 
     public boolean trash(String id, long now) {
         return database.write(db -> db.sql("UPDATE meetings SET deleted_at = COALESCE(deleted_at, ?), updated_at = ? "
-                + "WHERE id = ? AND status NOT IN ('recording','degraded','processing')")
+                + "WHERE id = ? AND status NOT IN ('recording','paused','degraded','processing')")
                 .params(now, now, id).update() > 0);
     }
 
@@ -58,7 +58,7 @@ public final class LifecycleStore {
 
     public void purgeAudio(long now) {
         List<String> due = database.read(db -> db.sql("SELECT id FROM meetings WHERE audio_purge_at >= 0 AND audio_purge_at <= ? AND audio_dir IS NOT NULL "
-                + "AND ended_at IS NOT NULL AND status NOT IN ('recording','degraded','processing') "
+                + "AND ended_at IS NOT NULL AND status NOT IN ('recording','paused','degraded','processing') "
                 + "AND NOT EXISTS (SELECT 1 FROM recovery_jobs WHERE meeting_id = meetings.id AND done = 0)")
                 .param(now).query(String.class).list());
         RuntimeException failure = null;
@@ -66,7 +66,7 @@ public final class LifecycleStore {
             try { database.write(db -> {
                 // Recheck under the write lock: the meeting might have resumed since the due list was read.
                 boolean stillDue = db.sql("SELECT count(*) FROM meetings WHERE id = ? AND audio_purge_at >= 0 AND audio_purge_at <= ? AND ended_at IS NOT NULL "
-                        + "AND status NOT IN ('recording','degraded','processing') "
+                        + "AND status NOT IN ('recording','paused','degraded','processing') "
                         + "AND NOT EXISTS (SELECT 1 FROM recovery_jobs WHERE meeting_id = meetings.id AND done = 0)").params(id,now).query(Integer.class).single() > 0;
                 if (!stillDue) return null;
                 deleteFiles.accept(id);

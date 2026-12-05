@@ -7,4 +7,5 @@ import java.util.Map;
 public record ResumeState(List<String> previousSpoolDirs,
                           Map<StreamKind, Long> acked,
                           Map<StreamKind, Long> sttDoneUntilSample,
-                          Map<StreamKind, Long> nextSeq) { }
+                          Map<StreamKind, Long> nextSeq,
+                          Map<StreamKind, Long> nextSample) { }

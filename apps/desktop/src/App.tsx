@@ -33,7 +33,7 @@ import { ShortcutsDialog } from './settings/Shortcuts';
 import { Shell } from './shell/Shell';
 
 const SLOW_START_MS = 1500;
-const ACTIVE_STATES = new Set(['starting', 'recording', 'degraded', 'processing']);
+const ACTIVE_STATES = new Set(['starting', 'recording', 'paused', 'degraded', 'processing']);
 const PERMISSION_MISSING = 'permission_missing';
 const MODEL_MISSING = 'model_missing';
 const SILENT_LEVELS: Levels = { mic: 0, system: 0 };
@@ -60,6 +60,8 @@ export function App() {
   const [levels, setLevels] = useState<Levels>(SILENT_LEVELS);
   const [banners, setBanners] = useState<Partial<Record<PermissionKind, string>>>({});
   const [state, setState] = useState('idle');
+  const [recordingClock, setRecordingClock] = useState<{ elapsedMs: number; timelineMs: number; atWallMs: number }>();
+  const [controlPending, setControlPending] = useState(false);
   const [error, setError] = useState<unknown>();
   const [view, setView] = useState<'live' | 'models' | 'notes' | 'settings'>('live');
   const [settingsSection, setSettingsSection] = useState<SettingsSection>();
@@ -121,6 +123,10 @@ export function App() {
           setMeetings((current) => current.map((meeting) => meeting.id === data.meetingId ? { ...meeting, status: text(data.state) } : meeting));
           recordingMeeting.current = text(data.meetingId);
           setState(text(data.state));
+          setControlPending(false);
+          if (typeof data.elapsedMs === 'number' && typeof data.timelineMs === 'number' && typeof data.atWallMs === 'number') {
+            setRecordingClock({ elapsedMs: data.elapsedMs, timelineMs: data.timelineMs, atWallMs: data.atWallMs });
+          }
           if (data.state !== 'recording' && data.state !== 'degraded') setLevels(SILENT_LEVELS);
           void refreshMeetings(client);
           break;
@@ -230,13 +236,14 @@ export function App() {
   const breadcrumb = view === 'settings' ? [t('settings')] : view === 'models' ? [t('home'), t('models')] : view === 'notes' ? [t('home'), t('notes')] : [t('home')];
   const busy = ACTIVE_STATES.has(state);
   const tray = trayState(state, banners);
-  const lastTray = useRef<typeof tray>(undefined);
+  const lastTray = useRef<string>(undefined);
 
   useEffect(() => {
-    if (!inTauri() || lastTray.current === tray) return;
-    lastTray.current = tray;
-    void invoke('set_tray_state', { state: tray }).catch((e: unknown) => setError(e));
-  }, [tray]);
+    const key = `${language}:${tray}:${state}`;
+    if (!inTauri() || lastTray.current === key) return;
+    lastTray.current = key;
+    void invoke('set_tray_state', { state: tray, recordingState: state, language }).catch(setError);
+  }, [tray, state, language]);
 
   const record = async () => {
     if (!client || preparingRecording.current || consentMeetingId !== undefined || busy) return;
@@ -288,9 +295,16 @@ export function App() {
   };
 
   const shellControl = useRef((action: string) => { void action; });
+  const pauseOrResume = async (resume: boolean) => {
+    if (!client || controlPending) return;
+    setControlPending(true);
+    try { await (resume ? client.resumeRecording() : client.pauseRecording()); }
+    catch (e) { setControlPending(false); setError(e); }
+  };
   shellControl.current = (action) => {
     if (!preferences?.onboarding_done) return;
-    recordingControl(action, state, () => { void record(); }, () => { void stop(); });
+    recordingControl(action, state, () => { void record(); }, () => { void stop(); },
+      () => { void pauseOrResume(false); }, () => { void pauseOrResume(true); });
   };
   useEffect(() => {
     if (!inTauri()) return;
@@ -379,7 +393,7 @@ export function App() {
       actions={(
         <>
           <button type="button" className="btn-quiet" onClick={() => setView(view === 'models' ? 'live' : 'models')}>{t('models')}</button>
-          <p role="status" key={status} className={`stamp motion-enter chip ${status === 'idle' ? 'chip-neutral' : `chip-${stateTone(state)}`}`}>{stateLabel(status, t)}</p>
+          <p role="status" className={`stamp motion-enter chip ${status === 'idle' ? 'chip-neutral' : `chip-${stateTone(state)}`}`}>{stateLabel(status, t)}</p>
           {view !== 'live' && recordButton}
         </>
       )}>
@@ -402,7 +416,9 @@ export function App() {
       ) : view === 'models' ? (
         <Models page models={models} onDownload={(id) => void download(id)} />
       ) : view === 'notes' && selectedMeetingId ? (
-        <Notes client={client!} meetingId={selectedMeetingId} coreAlive={coreAlive} highlightedSegmentId={highlightedSegmentId} meeting={meetings.find((m) => m.id === selectedMeetingId)} />
+        <Notes client={client!} meetingId={selectedMeetingId} coreAlive={coreAlive} highlightedSegmentId={highlightedSegmentId} meeting={meetings.find((m) => m.id === selectedMeetingId)}
+          anchorTime={selectedMeetingId === recordingMeeting.current && recordingClock && busy
+            ? () => recordingClock.timelineMs + (state === 'paused' ? 0 : Math.max(0, Date.now() - recordingClock.atWallMs)) : undefined} />
       ) : (
         <div className={`feed${feedEntrance ? ' motion-enter' : ''}`}>
           <header className="feed-head">
@@ -455,7 +471,9 @@ export function App() {
     {busy && (
       <div className="recorder-dock">
         <TranscriptPeek transcript={transcript} />
-        <Recorder levels={levels} canStop={!!client && state === 'recording'} onStop={() => void stop()} />
+        <Recorder levels={levels} canStop={!!client && (state === 'recording' || state === 'paused')} canPause={!controlPending && (state === 'recording' || state === 'paused')}
+          paused={state === 'paused'} elapsedMs={recordingClock?.elapsedMs} atWallMs={recordingClock?.atWallMs}
+          onPause={() => void pauseOrResume(false)} onResume={() => void pauseOrResume(true)} onStop={() => void stop()} />
       </div>
     )}
     </>

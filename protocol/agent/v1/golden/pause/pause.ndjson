@@ -1,0 +1,4 @@
+{"v":1,"t":"session.pause","id":"c-0","ts":1000,"body":{"session_id":"meeting-pause"}}
+{"v":1,"t":"session.paused","re":"c-0","ts":1001,"body":{"session_id":"meeting-pause","at_ms":100}}
+{"v":1,"t":"session.resume","id":"c-1","ts":1002,"body":{"session_id":"meeting-pause"}}
+{"v":1,"t":"session.resumed","re":"c-1","ts":1003,"body":{"session_id":"meeting-pause","at_ms":1100}}

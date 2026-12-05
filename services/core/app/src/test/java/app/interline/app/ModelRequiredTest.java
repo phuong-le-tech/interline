@@ -22,12 +22,15 @@ class ModelRequiredTest {
     @TempDir Path data;
 
     private static final class StubCapture implements AudioCapture {
+        @Override public void pause(String sessionId) { }
+        @Override public void resume(String sessionId) { }
         final List<CaptureRequest> started = new ArrayList<>();
+        volatile boolean terminated;
         @Override public void start(CaptureRequest request) { started.add(request); }
         @Override public void stop(String sessionId) { }
         @Override public boolean acknowledge(StreamKind stream, long seq, int window) { return true; }
         @Override public void transcribeFile(String jobId, String path, StreamKind stream, String language) { }
-        @Override public void terminate() { }
+        @Override public void terminate() { terminated = true; }
     }
 
     private RecordingService service(SpeechModels models, StubCapture capture, String engine) throws Exception {
@@ -46,6 +49,56 @@ class ModelRequiredTest {
             @Override public Optional<Path> speechModel() { return Optional.ofNullable(speech); }
             @Override public Optional<Path> vadModel() { return Optional.ofNullable(vad); }
         };
+    }
+
+    @Test void unacknowledgedPauseTerminatesCaptureInsteadOfClaimingPrivacy() throws Exception {
+        var capture = new StubCapture();
+        var service = service(models(null, null), capture, "scripted");
+        try {
+            String id = service.start();
+            service.sessionStarted(id, System.currentTimeMillis());
+            service.pause();
+            org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(5)).untilAsserted(() ->
+                    assertThat(capture.terminated).isTrue());
+            assertThatThrownBy(service::start).isInstanceOfSatisfying(RecordingService.RecordingException.class,
+                    error -> assertThat(error.status()).isEqualTo(503));
+        } finally { service.shutdown(); }
+    }
+
+    @Test void agentLossWhilePausedNeverAutomaticallyRestartsCapture() throws Exception {
+        var capture = new StubCapture();
+        var service = service(models(null, null), capture, "scripted");
+        try {
+            String id = service.start();
+            service.sessionStarted(id, System.currentTimeMillis());
+            service.pause();
+            service.sessionPaused(id, 100);
+            service.agentLost("eof");
+            service.agentConnected(new AgentInfo("agent", "1", 1, false, "scripted"));
+            assertThat(capture.started).hasSize(1);
+        } finally { service.shutdown(); }
+    }
+
+    @Test void restartedAgentKeepsTheSampleOffsetIntroducedByPause() throws Exception {
+        var capture = new StubCapture();
+        var service = service(models(null, null), capture, "scripted");
+        try {
+            String id = service.start();
+            service.sessionStarted(id, System.currentTimeMillis());
+            for (StreamKind stream : StreamKind.values()) service.audio(List.of(
+                    new app.interline.domain.AudioFrame(stream, 0, 0, 0, new byte[3200])));
+            service.pause();
+            service.sessionPaused(id, 100);
+            service.resume();
+            service.sessionResumed(id, 2100);
+            for (StreamKind stream : StreamKind.values()) service.audio(List.of(
+                    new app.interline.domain.AudioFrame(stream, 2, 1, 33600, new byte[3200])));
+            service.agentLost("eof");
+            service.agentConnected(new AgentInfo("agent", "1", 1, false, "scripted"));
+            var resume = new com.fasterxml.jackson.databind.ObjectMapper().valueToTree(capture.started.getLast().resume());
+            assertThat(resume.path("nextSample").path("MIC").asLong()).isEqualTo(35200);
+            assertThat(resume.path("nextSample").path("SYSTEM").asLong()).isEqualTo(35200);
+        } finally { service.shutdown(); }
     }
 
     @Test void refusesToRecordWithoutAModelWhenTheAgentTranscribesWithAFileModel() throws Exception {

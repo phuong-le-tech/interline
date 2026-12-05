@@ -27,6 +27,73 @@ class M1Test {
     private static final int SAMPLES = 128000;
     @TempDir Path work;
 
+    @Test void pauseStopsAudioAndResumeKeepsSequenceWithTimelineDiscontinuity() throws Exception {
+        try (Peer p = connected()) {
+            p.start(50);
+            Audio before = p.nextAudio();
+            p.send("c-pause", "session.pause", null, obj().put("session_id", SESSION));
+            Packet paused = p.match(e -> e.type().equals("session.paused") || e.type().equals("error"), 3000);
+            assertThat(paused.type()).isEqualTo("session.paused");
+            assertThat(paused.json.path("re").asText()).isEqualTo("c-pause");
+            long[] lastSeq = {-1, -1};
+            long[] lastSample = {-1600, -1600};
+            for (Packet packet : p.history) if (packet.kind == 2) {
+                Audio audio = packet.audio();
+                lastSeq[audio.stream] = audio.seq;
+                lastSample[audio.stream] = audio.sample;
+            }
+            assertThat(p.collect(600)).noneMatch(e -> e.kind == 2 || e.type().equals("level"));
+            p.send("c-resume", "session.resume", null, obj().put("session_id", SESSION));
+            Packet resumed = p.until("session.resumed", 3000);
+            assertThat(resumed.json.path("re").asText()).isEqualTo("c-resume");
+            for (int stream = 0; stream < 2; stream++) {
+                Audio after = p.nextAudio();
+                assertThat(after.flags & 2).isEqualTo(2);
+                assertThat(after.sample - after.seq * 1600).isGreaterThanOrEqualTo(8000);
+                assertThat(after.seq).isGreaterThanOrEqualTo(before.seq);
+                assertThat(after.seq).isEqualTo(lastSeq[after.stream] + 1);
+                assertThat(after.sample - lastSample[after.stream]).isGreaterThanOrEqualTo(9600);
+            }
+            p.send("c-stop", "session.stop", null, obj().put("session_id", SESSION));
+            p.until("session.stopped", 3000);
+            p.shutdown();
+        }
+    }
+
+    @Test void pauseStillAcknowledgesWhenDeliveryWindowIsFullAndStopWorksWhilePaused() throws Exception {
+        try (Peer p = connected()) {
+            p.start(1);
+            p.nextAudio();
+            p.send("c-pause", "session.pause", null, obj().put("session_id", SESSION));
+            Packet paused = p.match(e -> e.type().equals("session.paused") || e.type().equals("error"), 3000);
+            assertThat(paused.type()).isEqualTo("session.paused");
+            assertThat(p.collect(300)).noneMatch(e -> e.kind == 2);
+            p.send("c-stop", "session.stop", null, obj().put("session_id", SESSION));
+            p.until("session.stopped", 3000);
+            p.shutdown();
+        }
+    }
+
+    @Test void crashResumeRetainsNextSampleOffsetEvenWithoutUnacknowledgedSpoolAudio() throws Exception {
+        try (Peer p = connected()) {
+            ObjectNode resume = obj();
+            resume.putArray("previous_spool_dirs");
+            resume.putObject("acked").put("mic", 1).put("system", 1);
+            resume.putObject("next_seq").put("mic", 2).put("system", 2);
+            resume.putObject("next_sample").put("mic", 35200).put("system", 35200);
+            resume.putObject("stt_done_until_sample").put("mic", 35200).put("system", 35200);
+            p.start(50, resume);
+            for (int stream = 0; stream < 2; stream++) {
+                Audio audio = p.nextAudio();
+                assertThat(audio.seq).isEqualTo(2);
+                assertThat(audio.sample).isEqualTo(35200);
+            }
+            p.send("c-stop", "session.stop", null, obj().put("session_id", SESSION));
+            p.until("session.stopped", 3000);
+            p.shutdown();
+        }
+    }
+
     @Test void AC4_contract_helloWithinOneSecondHasVersionIdentityAndCapabilities() throws Exception {
         try (Peer p = launch()) {
             Packet hello = p.next(1000);
@@ -235,7 +302,7 @@ class M1Test {
     }
 
     @ParameterizedTest(name = "AC4_contract_unsupported_{0}")
-    @ValueSource(strings = {"future.request", "session.pause", "session.resume"})
+    @ValueSource(strings = {"future.request", "future.session.pause", "future.session.resume"})
     void AC4_contract_unknownRequestIsCorrelatedUnsupportedMessageAndSessionSurvives(String type) throws Exception {
         try (Peer p = connected()) {
             p.send("c-unknown", type, null, obj().put("future_field", true));
@@ -245,6 +312,31 @@ class M1Test {
             assertThat(e.body().path("severity").asText()).isEqualTo("warn");
             p.start(50);
             assertThat(p.nextAudio().seq).isZero();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"session.pause", "session.resume"})
+    void pauseAndResumeRejectUnknownSessionsWithoutChangingCapture(String type) throws Exception {
+        try (Peer p = connected()) {
+            p.send("c-invalid", type, null, obj().put("session_id", "missing"));
+            Packet error = p.until("error", 2000);
+            assertThat(error.json.path("re").asText()).isEqualTo("c-invalid");
+            assertThat(error.body().path("code").asText()).isEqualTo("invalid_request");
+            assertThat(error.body().path("severity").asText()).isEqualTo("warn");
+            p.start(50);
+            assertThat(p.nextAudio().seq).isZero();
+        }
+    }
+
+    @Test void pauseWithoutRequestIdIsRejectedAndCaptureContinues() throws Exception {
+        try (Peer p = connected()) {
+            p.start(50);
+            p.send(null, "session.pause", null, obj().put("session_id", SESSION));
+            Packet error = p.until("error", 2000);
+            assertThat(error.body().path("code").asText()).isEqualTo("invalid_request");
+            assertThat(p.nextAudio().seq).isNotNegative();
+            p.shutdown();
         }
     }
 
@@ -553,10 +645,14 @@ class M1Test {
             send(null, "hello.ack", hello.json.path("id").asText(), obj().put("protocol", 1).put("core_version", "conformance"));
         }
         void start(int window) throws Exception {
+            start(window, null);
+        }
+        void start(int window, ObjectNode resume) throws Exception {
             ObjectNode body = obj().put("session_id", SESSION).put("spool_dir", Files.createDirectories(work.resolve("spool")).toString());
             body.putArray("streams").add("mic").add("system");
             body.putObject("audio").put("sample_rate", 16000).put("format", "s16le").put("channels", 1).put("chunk_ms", 100).put("window", window);
-            body.putNull("resume"); body.set("stt", stt());
+            if (resume == null) body.putNull("resume"); else body.set("resume", resume);
+            body.set("stt", stt());
             send("c-start", "session.start", null, body);
             Packet started = match(e -> e.type().equals("session.started") || e.type().equals("error"), 3000);
             assertThat(started.type()).isEqualTo("session.started");

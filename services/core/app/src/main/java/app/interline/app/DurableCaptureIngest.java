@@ -51,6 +51,8 @@ public final class DurableCaptureIngest implements AutoCloseable {
 
     public CaptureStore store() { return store; }
 
+    public long nextSample(String meetingId, StreamKind stream) { return audio.endSample(meetingId, stream); }
+
     public SqliteDatabase database() { return database; }
 
     /** Where "is the agent cancelling echo?" comes from: its advertised capabilities, or a configured override. */

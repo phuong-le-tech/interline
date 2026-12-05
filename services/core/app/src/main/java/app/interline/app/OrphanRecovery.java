@@ -30,7 +30,6 @@ public final class OrphanRecovery {
     private static final Pattern SPOOL_FILE = Pattern.compile("(mic|system)-(\\d+)-(\\d+)\\.wav");
     private static final int WAV_HEADER_BYTES = 44;
     private static final int FRAME_BYTES = 3200;
-    private static final long FRAME_MS = 100;
     private static final String CORE_CRASH = "core_crash";
 
     private record SpoolSpan(StreamKind stream, long firstSeq, long firstSample, Path file) { }
@@ -68,7 +67,7 @@ public final class OrphanRecovery {
                 }
             } catch (IOException e) { throw new UncheckedIOException("Cannot clean interrupted audio uploads", e); }
         }
-        for (String meetingId : store.meetingsWithStatus(MeetingStatus.RECORDING, MeetingStatus.DEGRADED)) {
+        for (String meetingId : store.meetingsWithStatus(MeetingStatus.RECORDING, MeetingStatus.PAUSED, MeetingStatus.DEGRADED)) {
             try {
                 recover(meetingId);
             } catch (IOException | RuntimeException e) {
@@ -84,8 +83,8 @@ public final class OrphanRecovery {
     private void recover(String meetingId) throws IOException {
         long now = System.currentTimeMillis();
         for (SpoolSpan span : spoolSpans(meetingId)) importSpan(meetingId, span);
-        long resumeAtMs = (Math.min(ingest.watermark(meetingId, StreamKind.MIC),
-                ingest.watermark(meetingId, StreamKind.SYSTEM)) + 1) * FRAME_MS;
+        long resumeAtMs = Math.min(ingest.nextSample(meetingId, StreamKind.MIC),
+                ingest.nextSample(meetingId, StreamKind.SYSTEM)) / 16;
         if (store.gapMarkerCount(meetingId) == 0) store.addGapMarker(meetingId, resumeAtMs, "app_crash");
         store.endRun(meetingId, CORE_CRASH, now);
         store.setStatus(meetingId, MeetingStatus.RECOVERED, now);

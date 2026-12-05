@@ -35,7 +35,6 @@ public class RecordingService implements CaptureListener {
     private static final long TICK_MS = 100;
     private static final long STOP_TIMEOUT_MS = 3000;
     private static final long SHUTDOWN_WAIT_MS = 3500;
-    private static final long FRAME_MS = 100;
     private static final String PERMISSION_MISSING = "permission_missing";
     private static final String MODEL_MISSING = "model_missing";
     /** Engines that transcribe without a model file: the scripted mock, or an agent with no speech engine at all. */
@@ -99,6 +98,10 @@ public class RecordingService implements CaptureListener {
         int sessionsStarted;
         long stopRequestedAt;
         long t0WallMs = -1;
+        String pendingControl;
+        long controlRequestedAt;
+        long pausedAtMs;
+        long pausedDurationMs;
 
         Meeting(String id, String language) {
             this.id = id;
@@ -157,7 +160,7 @@ public class RecordingService implements CaptureListener {
         if (meetingId != null) {
             var meeting = store.findMeeting(meetingId)
                     .orElseThrow(() -> new RecordingException(404, "Unknown meeting"));
-            if (java.util.Set.of("recording", "degraded", "processing").contains(meeting.status())) {
+            if (java.util.Set.of("recording", "paused", "degraded", "processing").contains(meeting.status())) {
                 throw new RecordingException(409, "The meeting is already recording or processing");
             }
         }
@@ -245,10 +248,41 @@ public class RecordingService implements CaptureListener {
     public synchronized void stop() {
         if (active == null) throw new RecordingException(409, "No recording is running");
         if (active.status == MeetingStatus.PROCESSING) return;
+        active.pendingControl = null;
         flushAcks();
         active.stopRequestedAt = clock.millis();
         changeState(MeetingStatus.PROCESSING);
         capture.stop(active.id);
+    }
+
+    public synchronized void pause() { control(true); }
+
+    public synchronized void resume() { control(false); }
+
+    private void control(boolean pause) {
+        MeetingStatus expected = pause ? MeetingStatus.RECORDING : MeetingStatus.PAUSED;
+        if (active == null || active.status != expected || active.t0WallMs < 0 || active.sessionStartPending || active.pendingControl != null) {
+            throw new RecordingException(409, "Recording cannot " + (pause ? "pause" : "resume") + " in its current state");
+        }
+        active.pendingControl = pause ? "pause" : "resume";
+        active.controlRequestedAt = clock.millis();
+        if (pause) capture.pause(active.id); else capture.resume(active.id);
+    }
+
+    @Override public synchronized void sessionPaused(String sessionId, long atMs) {
+        if (!isActive(sessionId) || !"pause".equals(active.pendingControl) || active.status == MeetingStatus.PROCESSING) return;
+        active.pendingControl = null;
+        active.pausedAtMs = atMs;
+        store.addPauseMarker(sessionId, atMs, true);
+        changeState(MeetingStatus.PAUSED);
+    }
+
+    @Override public synchronized void sessionResumed(String sessionId, long atMs) {
+        if (!isActive(sessionId) || !"resume".equals(active.pendingControl) || active.status == MeetingStatus.PROCESSING) return;
+        active.pendingControl = null;
+        active.pausedDurationMs += Math.max(0, atMs - active.pausedAtMs);
+        store.addPauseMarker(sessionId, atMs, false);
+        changeState(MeetingStatus.RECORDING, atMs);
     }
 
     /** Stop any running recording and wait for it to finish, for a clean process exit. */
@@ -284,12 +318,16 @@ public class RecordingService implements CaptureListener {
         agentConnected = false;
         if (importedMeeting != null) importFailed(importedMeeting, "agent_lost", "Transcription agent disconnected");
         if (active == null) return;
+        if (active.status == MeetingStatus.PAUSED || active.pendingControl != null) {
+            finish(MeetingStatus.FAILED, "agent_crash");
+            return;
+        }
         if (active.status == MeetingStatus.PROCESSING) {
             finish(MeetingStatus.DONE, "stopped");
             return;
         }
-        long resumeAtMs = (Math.min(ingest.watermark(active.id, StreamKind.MIC),
-                ingest.watermark(active.id, StreamKind.SYSTEM)) + 1) * FRAME_MS;
+        long resumeAtMs = Math.min(ingest.nextSample(active.id, StreamKind.MIC),
+                ingest.nextSample(active.id, StreamKind.SYSTEM)) / SAMPLES_PER_MS;
         store.endRun(active.id, "agent_crash", clock.millis());
         store.addGapMarker(active.id, resumeAtMs, reason);
         active.sessionStartPending = true;
@@ -314,6 +352,11 @@ public class RecordingService implements CaptureListener {
     @Override public synchronized void sessionFailed(String sessionId, String code, String message) {
         if (active == null || !active.id.equals(sessionId)) return;
         events.publish("recording.error", Map.of("meetingId", sessionId, "code", code, "message", message));
+        if ("capture_control_failed".equals(code)) {
+            unavailableCode = code;
+            capture.terminate();
+            events.publish("capture.unavailable", Map.of("code", code, "message", message));
+        }
         if (PERMISSION_MISSING.equals(code)) {
             unavailableCode = code;
             events.publish("capture.unavailable", Map.of("code", code, "message", message));
@@ -479,6 +522,7 @@ public class RecordingService implements CaptureListener {
     private ResumeState resumeState(Meeting meeting) {
         Map<StreamKind, Long> acked = new EnumMap<>(StreamKind.class);
         Map<StreamKind, Long> next = new EnumMap<>(StreamKind.class);
+        Map<StreamKind, Long> samples = new EnumMap<>(StreamKind.class);
         Map<StreamKind, Long> sttDone = new EnumMap<>(StreamKind.class);
         for (StreamKind stream : StreamKind.values()) {
             // The dead agent cannot receive acks any more, so the durable watermark, not the last ack that
@@ -487,16 +531,26 @@ public class RecordingService implements CaptureListener {
             meeting.lastAcked.put(stream, durable);
             acked.put(stream, durable);
             next.put(stream, durable + 1);
+            samples.put(stream, Math.max(ingest.nextSample(meeting.id, stream),
+                    (durable + 1) * 1600 + meeting.pausedDurationMs * SAMPLES_PER_MS));
             sttDone.put(stream, store.sttDoneUntil(meeting.id, stream));
         }
         List<String> previous = new ArrayList<>(meeting.spoolDirs);
-        return new ResumeState(previous, acked, sttDone, next);
+        return new ResumeState(previous, acked, sttDone, next, samples);
     }
 
     private void changeState(MeetingStatus status) {
+        long timelineMs = status == MeetingStatus.PAUSED || active.status == MeetingStatus.PAUSED
+                ? active.pausedAtMs : Math.max(0, clock.millis() - active.t0WallMs);
+        changeState(status, timelineMs);
+    }
+
+    private void changeState(MeetingStatus status, long timelineMs) {
         active.status = status;
         store.setStatus(active.id, status, clock.millis());
-        events.publish("recording.state", Map.of("meetingId", active.id, "state", status.dbValue()));
+        long now = clock.millis();
+        events.publish("recording.state", Map.of("meetingId", active.id, "state", status.dbValue(),
+                "elapsedMs", Math.max(0, timelineMs - active.pausedDurationMs), "timelineMs", timelineMs, "atWallMs", now));
     }
 
     private java.util.function.Consumer<String> onCompleted = id -> {};
@@ -527,6 +581,14 @@ public class RecordingService implements CaptureListener {
                 }
                 if (active == null) return;
                 flushAcks();
+                if (active.pendingControl != null && clock.millis() - active.controlRequestedAt > STOP_TIMEOUT_MS) {
+                    unavailableCode = "capture_control_timeout";
+                    events.publish("recording.error", Map.of("meetingId", active.id, "code", "capture_control_timeout",
+                            "message", "Capture did not acknowledge the request; capture was terminated"));
+                    capture.terminate();
+                    if (active != null) finish(MeetingStatus.FAILED, "agent_crash");
+                    return;
+                }
                 if (active.status == MeetingStatus.PROCESSING
                         && clock.millis() - active.stopRequestedAt > STOP_TIMEOUT_MS) {
                     LOG.log(System.Logger.Level.WARNING, "agent did not confirm stop in time, closing the meeting");

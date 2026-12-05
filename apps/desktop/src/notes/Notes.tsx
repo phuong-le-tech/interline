@@ -20,6 +20,8 @@ interface Props {
   /** The meeting record, for the paper header. The page still works without it. */
   meeting?: Meeting;
   onCoreDown?: () => void;
+  /** Audio uses the session timeline, which includes the pause gap, unlike the visible elapsed timer. */
+  anchorTime?: () => number;
 }
 
 function apiPayload(journal: JournalPayload): ApiBlockPayload {
@@ -36,7 +38,7 @@ function journalPayload(kind: string, position: string, content: string, plainTe
   return { kind, position, content, plainText, anchorMs };
 }
 
-export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meeting }: Props) {
+export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meeting, anchorTime }: Props) {
   const { t, errorMessage, language } = useI18n();
   const [templates, setTemplates] = useState<Template[]>([]);
   const [templateId, setTemplateId] = useState('');
@@ -245,7 +247,7 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
             <span className="legend-ai">{t('legend_ai')}</span>
           </p>
           <p className="section-label">{t('my_notes')}</p>
-          <UserEditor recordingStartedAt={meeting?.status === 'recording' ? meeting.startedAt : null} blocks={userBlocks} onChange={sendBlock} />
+          <UserEditor anchorTime={anchorTime} recordingStartedAt={meeting?.status === 'recording' ? meeting.startedAt : null} blocks={userBlocks} onChange={sendBlock} />
           {mode === 'enhanced' && (
             <>
               {additions.map(addition)}
@@ -329,6 +331,7 @@ interface UserEditorProps {
   recordingStartedAt?: number | null;
   blocks: Block[];
   onChange: (blockId: string, payload: JournalPayload) => void;
+  anchorTime?: () => number;
 }
 
 function positionFor(index: number): string {
@@ -354,7 +357,7 @@ function hex(nibbles: number, variant: boolean = false): string {
 const SAVE_DEBOUNCE_MS = 300;
 const MINUTE_MS = 60_000;
 
-function UserEditor({ blocks, onChange, recordingStartedAt }: UserEditorProps) {
+function UserEditor({ blocks, onChange, recordingStartedAt, anchorTime }: UserEditorProps) {
   const { t } = useI18n();
   const editorRef = useRef<HTMLDivElement>(null);
   const anchorsRef = useRef(new Map<string, number>());
@@ -377,7 +380,7 @@ function UserEditor({ blocks, onChange, recordingStartedAt }: UserEditorProps) {
       child.dataset.blockId = id;
       const existing = blocks.find((b) => b.id === id);
       if (!anchorsRef.current.has(id)) {
-        anchorsRef.current.set(id, existing?.anchor_ms ?? (recordingStartedAt == null ? 0 : Math.max(0, Date.now() - recordingStartedAt)));
+        anchorsRef.current.set(id, existing?.anchor_ms ?? (anchorTime ? Math.floor(anchorTime()) : recordingStartedAt == null ? 0 : Math.max(0, Date.now() - recordingStartedAt)));
       }
       const text = child.innerText ?? '';
       return { id, payload: journalPayload('paragraph', existing?.position ?? positionFor(index), text, text, anchorsRef.current.get(id)) };
