@@ -297,6 +297,7 @@ export const en = {
   "error_not_found": "This item is no longer available. Refresh and try again.",
   "error_model_missing": "Install a transcription model before recording.",
   "error_capture_control": "Capture could not confirm the change and was stopped. Restart Interline before recording again.",
+  "error_capture_control_timeout": "Capture did not respond in time and was restarted. The meeting was saved; you can record again in a moment.",
   "error_permission_missing": "Allow audio access in System Settings, then try again.",
   "error_model_checksum": "The model checksum check failed. Please retry the download.",
   "error_model_disk": "There is not enough disk space. Choose a smaller model or free some space.",

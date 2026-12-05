@@ -305,8 +305,12 @@ public final class AgentPlatformCapabilities implements PlatformCapabilities, Au
 
     @Override public void cancelImport(String jobId) {
         pendingImports.remove(jobId);
-        Link current = link;
         // Protocol v1 has no per-job cancellation; the supervisor restarts the killed worker.
+        restart();
+    }
+
+    @Override public void restart() {
+        Link current = link;
         if (current != null) {
             current.ready = false;
             ProcessTree.destroy(current.process);

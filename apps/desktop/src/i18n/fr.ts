@@ -299,6 +299,7 @@ export const fr = {
   "error_not_found": "Cet élément n’est plus disponible. Actualisez, puis réessayez.",
   "error_model_missing": "Installez un modèle de transcription avant d’enregistrer.",
   "error_capture_control": "Le changement n’a pas pu être confirmé et la capture a été arrêtée. Redémarrez Interline avant d’enregistrer à nouveau.",
+  "error_capture_control_timeout": "La capture n’a pas répondu à temps et a été relancée. La réunion a été enregistrée ; vous pourrez enregistrer à nouveau dans un instant.",
   "error_permission_missing": "Autorisez l’accès à l’audio dans les Réglages Système, puis réessayez.",
   "error_model_checksum": "La vérification de l’intégrité du modèle a échoué. Relancez le téléchargement.",
   "error_model_disk": "L’espace disque est insuffisant. Choisissez un modèle plus petit ou libérez de l’espace.",

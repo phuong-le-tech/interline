@@ -34,6 +34,9 @@ public class RecordingService implements CaptureListener {
     private static final System.Logger LOG = System.getLogger(RecordingService.class.getName());
     private static final long TICK_MS = 100;
     private static final long STOP_TIMEOUT_MS = 3000;
+    /** Resume rebuilds the audio engine and the process tap, which is slow on Bluetooth devices. */
+    private static final long RESUME_TIMEOUT_MS = 10_000;
+    private static final String CONTROL_TIMEOUT = "capture_control_timeout";
     private static final long SHUTDOWN_WAIT_MS = 3500;
     private static final String PERMISSION_MISSING = "permission_missing";
     private static final String MODEL_MISSING = "model_missing";
@@ -310,6 +313,7 @@ public class RecordingService implements CaptureListener {
     @Override public synchronized void agentConnected(AgentInfo info) {
         agent = info;
         agentConnected = true;
+        if (CONTROL_TIMEOUT.equals(unavailableCode)) unavailableCode = null;
         if (active != null && active.sessionStartPending) sendSessionStart();
         sendRecoveryJobs();
     }
@@ -318,7 +322,12 @@ public class RecordingService implements CaptureListener {
         agentConnected = false;
         if (importedMeeting != null) importFailed(importedMeeting, "agent_lost", "Transcription agent disconnected");
         if (active == null) return;
-        if (active.status == MeetingStatus.PAUSED || active.pendingControl != null) {
+        if (active.status == MeetingStatus.PAUSED) {
+            // Capture was already stopped on purpose: the audio before the pause is intact.
+            finish(MeetingStatus.DONE, "paused");
+            return;
+        }
+        if (active.pendingControl != null) {
             finish(MeetingStatus.FAILED, "agent_crash");
             return;
         }
@@ -581,12 +590,16 @@ public class RecordingService implements CaptureListener {
                 }
                 if (active == null) return;
                 flushAcks();
-                if (active.pendingControl != null && clock.millis() - active.controlRequestedAt > STOP_TIMEOUT_MS) {
-                    unavailableCode = "capture_control_timeout";
-                    events.publish("recording.error", Map.of("meetingId", active.id, "code", "capture_control_timeout",
-                            "message", "Capture did not acknowledge the request; capture was terminated"));
-                    capture.terminate();
-                    if (active != null) finish(MeetingStatus.FAILED, "agent_crash");
+                long budget = "resume".equals(active.pendingControl) ? RESUME_TIMEOUT_MS : STOP_TIMEOUT_MS;
+                if (active.pendingControl != null && clock.millis() - active.controlRequestedAt > budget) {
+                    // Killing the process releases the devices; the fresh agent starts no session and clears the code.
+                    unavailableCode = CONTROL_TIMEOUT;
+                    events.publish("recording.error", Map.of("meetingId", active.id, "code", CONTROL_TIMEOUT,
+                            "message", "Capture did not acknowledge the request; capture was restarted"));
+                    capture.restart();
+                    if (active == null) return;
+                    if (active.status == MeetingStatus.PAUSED) finish(MeetingStatus.DONE, "paused");
+                    else finish(MeetingStatus.FAILED, "agent_crash");
                     return;
                 }
                 if (active.status == MeetingStatus.PROCESSING
