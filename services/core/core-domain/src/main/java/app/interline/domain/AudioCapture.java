@@ -19,6 +19,9 @@ public interface AudioCapture {
     /** Cancel offline work. Implementations may restart the worker when individual cancellation is unavailable. */
     default void cancelImport(String jobId) { terminate(); }
 
+    /** Kill the agent and let the supervisor start a fresh one with no session. */
+    default void restart() { terminate(); }
+
     /** Stop supervising and terminate the agent for good (no restart). */
     void terminate();
 }
