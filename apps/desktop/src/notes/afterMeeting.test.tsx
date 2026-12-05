@@ -31,6 +31,8 @@ it('wires templates, undo, acceptance, actions and clipboard export', async () =
   fireEvent.click(screen.getByRole('button', { name: 'Copy Markdown' }));
   await waitFor(() => expect(writeText).toHaveBeenCalledWith('# Note'));
   expect(client.exportMarkdown).toHaveBeenCalledWith('m1', true);
+  fireEvent.click(screen.getByRole('radio', { name: 'Mine' }));
+  expect(screen.queryByRole('checkbox', { name: 'Send report' })).toBeNull();
 });
 
 it('anchors new user blocks to the recording clock and keeps the first anchor on later edits', async () => {
