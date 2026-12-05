@@ -155,7 +155,9 @@ fn main() {
             }
         })
         .setup(|app| {
-            app.global_shortcut().register("CommandOrControl+Shift+R")?;
+            if let Err(error) = app.global_shortcut().register("CommandOrControl+Shift+R") {
+                eprintln!("global recording shortcut unavailable: {error}");
+            }
             #[cfg(target_os = "macos")]
             setup_tray(app)?;
             let data_dir = app.path().app_data_dir()?;

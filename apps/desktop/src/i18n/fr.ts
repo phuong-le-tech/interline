@@ -1,6 +1,8 @@
 import type { en } from './en';
 
 export const fr = {
+  "privacy_on": "activé",
+  "privacy_llm_automatic_when": "Après votre action ou lors de l’enrichissement automatique activé",
   "default_stt": "Utiliser la langue de transcription par défaut",
   "privacy_auto_enhance_what": "Notes, extraits de transcription et authentification API envoyés au fournisseur IA sélectionné",
   "privacy_auto_enhance_when": "Après la fin de l’enregistrement, uniquement après activation explicite de l’enrichissement automatique dans les paramètres",

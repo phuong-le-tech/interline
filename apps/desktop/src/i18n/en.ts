@@ -1,4 +1,6 @@
 export const en = {
+  "privacy_on": "on",
+  "privacy_llm_automatic_when": "After your action or automatic enhancement when enabled",
   "default_stt": "Use default transcription language",
   "privacy_auto_enhance_what": "Notes, transcript excerpts and API authentication sent to your selected AI provider",
   "privacy_auto_enhance_when": "After recording finishes, only when you explicitly enable automatic enhancement in Settings",

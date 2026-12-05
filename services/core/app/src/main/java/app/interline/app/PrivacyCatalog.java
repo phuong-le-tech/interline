@@ -1,6 +1,7 @@
 package app.interline.app;
 
 import app.interline.persistence.ProviderStore;
+import app.interline.persistence.SettingsStore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.net.URI;
 import java.util.ArrayList;
@@ -19,12 +20,15 @@ final class PrivacyCatalog {
     @JsonInclude(JsonInclude.Include.ALWAYS)
     record Item(String id, String what, String when, String destinationHost, String state) { }
 
-    static List<Item> items(ProviderStore providers, CalendarService calendar, ModelService models) {
+    static List<Item> items(ProviderStore providers, CalendarService calendar, ModelService models, SettingsStore settings) {
         List<Item> items = new ArrayList<>();
         var configuredProviders = providers.list();
+        boolean autoEnhance = "true".equals(settings.uiPreference("auto.enhance", "false"));
+        var defaultProvider = providers.defaultProvider();
         for (var provider : configuredProviders) {
             String host = host(provider.baseUrl());
-            items.add(new Item("llm:" + provider.id(), "Selected notes, transcript excerpts, instructions and API authentication", ACTION, host, "configured"));
+            items.add(new Item("llm:" + provider.id(), "Selected notes, transcript excerpts, instructions and API authentication", autoEnhance && defaultProvider.map(p -> p.id().equals(provider.id())).orElse(false)
+                    ? "After your action or automatic enhancement when enabled" : ACTION, host, "configured"));
             items.add(new Item("provider_test:" + provider.id(), "Model-list request and API authentication", ACTION, host, "configured"));
         }
         if (configuredProviders.isEmpty()) {
@@ -32,7 +36,8 @@ final class PrivacyCatalog {
             items.add(new Item("provider_test", "Model-list request and API authentication", ACTION, null, "off"));
         }
         items.add(new Item("auto_enhance", "Notes, transcript excerpts and API authentication sent to your selected AI provider",
-                "After recording finishes, only when you explicitly enable automatic enhancement in Settings", null, "opt-in"));
+                "After recording finishes, only when you explicitly enable automatic enhancement in Settings",
+                defaultProvider.map(p -> host(p.baseUrl())).orElse(null), autoEnhance ? "on" : "off"));
         // Only EventKit is polled. ICS fetches occur exclusively on the explicit Sync request.
         var calendarHost = calendar.host();
         items.add(new Item("ics", "Calendar subscription request (including its private address)", ACTION,
