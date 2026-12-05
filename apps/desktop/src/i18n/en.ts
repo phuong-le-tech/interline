@@ -316,6 +316,8 @@ export const en = {
   "legend_mine": "Your words",
   "legend_ai": "Interline added",
   "promise_line": "Your words are untouched. Only the gaps are filled.",
+  "note_completed": "Your note, completed",
+  "original_note": "Your original note",
   "ai_hint": "Mod+Enter accept, Backspace remove",
   "enhancing": "Enhancing...",
   "recording_time": "Recording time",

@@ -318,6 +318,8 @@ export const fr = {
   "legend_mine": "Vos mots",
   "legend_ai": "Ajouté par Interline",
   "promise_line": "Vos mots restent intacts. Seuls les trous sont comblés.",
+  "note_completed": "Votre note, complétée",
+  "original_note": "Votre note d’origine",
   "ai_hint": "Mod+Entrée accepter, Retour arrière supprimer",
   "enhancing": "Amélioration en cours...",
   "recording_time": "Durée d’enregistrement",

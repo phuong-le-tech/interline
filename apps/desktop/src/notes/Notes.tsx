@@ -221,6 +221,7 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
             {minutes != null && <span>{new Intl.NumberFormat(language, { style: 'unit', unit: 'minute', unitDisplay: 'narrow' }).format(minutes)}</span>}
           </p>
           <h1 className="paper-title">{meeting?.title || t('untitled')}</h1>
+          {!live && <button type="button" className="paper-transcript" onClick={() => transcriptRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' })}><Icon name="transcript" />{t('transcript')}</button>}
           {live && <p className={`recording-stamp${meeting?.status === 'paused' ? ' paused' : ''}`}><span className="rec-dot" aria-hidden="true" />{stateLabel(meeting!.status, t)}</p>}
           {!live && <>
           <div className="notes-toolbar">
@@ -249,11 +250,14 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
         {!coreAlive && <Banner role="status">{t('engine_restarting')}</Banner>}
         <div className="paper-body">
           {!live && <>
-          <p className="promise">{t('promise_line')}</p>
-          <p className="legend" aria-hidden="true">
-            <span className="legend-mine">{t('legend_mine')}</span>
-            <span className="legend-ai">{t('legend_ai')}</span>
-          </p>
+          <div className="paper-label">
+            <span>{t(mode === 'mine' ? 'original_note' : 'note_completed')}</span>
+            {mode === 'enhanced' && <p className="legend" aria-hidden="true">
+              <span className="legend-mine">{t('legend_mine')}</span>
+              <span className="legend-ai">{t('legend_ai')}</span>
+            </p>}
+          </div>
+          <p className="promise"><Icon name="lock" />{t('promise_line')}</p>
           </>}
           <p className="section-label notes-label">{t('my_notes')}{live && <span>{t('write_as_you_think')}</span>}</p>
           <UserEditor anchorTime={anchorTime} recordingStartedAt={meeting?.status === 'recording' ? meeting.startedAt : null} blocks={userBlocks} onChange={sendBlock} />
