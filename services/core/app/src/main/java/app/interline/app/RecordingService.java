@@ -218,6 +218,7 @@ public class RecordingService implements CaptureListener {
     }
 
     private void finishImport(String id, MeetingStatus status, String message) {
+        store.endRun(id, "stopped", clock.millis());
         store.setStatus(id, status, clock.millis(), status == MeetingStatus.DONE);
         events.publish("import.progress", Map.of("meetingId", id, "state", status.dbValue(), "message", message));
         events.publish("recording.state", Map.of("meetingId", id, "state", status.dbValue()));

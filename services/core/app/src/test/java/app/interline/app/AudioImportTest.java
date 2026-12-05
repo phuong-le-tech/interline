@@ -33,6 +33,7 @@ class AudioImportTest {
                     assertThat(rows(data, "SELECT status FROM meetings WHERE id=?", id)).singleElement()
                             .extracting(row -> row.get("status")).isEqualTo("done"));
             assertThat(count(data, "SELECT count(*) FROM transcript_segments")).isPositive();
+            assertThat(count(data, "SELECT count(*) FROM capture_runs WHERE ended_at IS NULL")).isZero();
             var corrupt = java.net.http.HttpRequest.newBuilder(java.net.URI.create(
                     "http://127.0.0.1:" + port(context) + "/api/v1/meetings/import?filename=corrupt.wav"))
                     .header("Authorization", "Bearer " + TOKEN).header("Content-Type", "application/octet-stream")
