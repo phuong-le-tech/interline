@@ -256,7 +256,7 @@ export function Notes({ client, meetingId, coreAlive, highlightedSegmentId, meet
               )}
             </>
           )}
-          {actions.length > 0 && <section aria-label={t('actions')}>
+          {mode === 'enhanced' && actions.length > 0 && <section aria-label={t('actions')}>
             <h2 className="section-label">{t('actions')}</h2>
             <ul>{actions.map((action) => <li key={action.id}>
               <label><input type="checkbox" disabled={busy} checked={action.status === 'done'} onChange={(e) => void changeAction(action.id, e.target.checked ? 'done' : 'open')} />{action.text}</label>
