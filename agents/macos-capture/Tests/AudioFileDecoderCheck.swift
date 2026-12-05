@@ -1,6 +1,6 @@
 import Foundation
 
-// Run with swiftc Sources/CaptureCore/AudioFileDecoder.swift Tests/AudioFileDecoderCheck.swift -o /tmp/audio-decode-check
+// Run with swiftc Sources/CaptureCore/*.swift Tests/AudioFileDecoderCheck.swift -o /tmp/audio-decode-check
 @main struct AudioFileDecoderCheck {
     static func main() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -14,34 +14,63 @@ import Foundation
             try encoder.run()
             encoder.waitUntilExit()
             precondition(encoder.terminationStatus == 0, "Cannot generate \(ext) fixture")
-            let audio = try AudioFileDecoder.read(url)
-            precondition(audio.sampleRate == 44100 && audio.channels == 2, "Wrong \(ext) format")
-            precondition(audio.samples.count >= 88000 && audio.samples.contains { abs($0) > 0.01 }, "Empty \(ext) decode")
+            var count = 0
+            var voiced = false
+            let total = try AudioFileDecoder.frames(url, stream: 1) { frame in
+                precondition(frame.firstSample == UInt64(count), "Non-contiguous \(ext) frames")
+                precondition(frame.pcm.count <= 1600, "Unbounded \(ext) frame")
+                count += frame.pcm.count
+                voiced = voiced || frame.pcm.contains { abs(Int($0)) > 300 }
+            }
+            precondition(abs(total - 16000) < 512 && voiced, "Wrong normalized \(ext) decode")
             print("PASS \(ext)")
         }
         let longURL = directory.appendingPathComponent("two-hours.wav")
-        let dataSize: UInt32 = 7200 * 44100 * 2 * 2
+        let dataSize: UInt32 = 7200 * 4000 * 2
         var header = Data()
         func ascii(_ value: String) { header.append(contentsOf: value.utf8) }
         func u32(_ value: UInt32) { var v = value.littleEndian; withUnsafeBytes(of: &v) { header.append(contentsOf: $0) } }
         func u16(_ value: UInt16) { var v = value.littleEndian; withUnsafeBytes(of: &v) { header.append(contentsOf: $0) } }
-        ascii("RIFF"); u32(dataSize + 36); ascii("WAVEfmt "); u32(16); u16(1); u16(2)
-        u32(44100); u32(176400); u16(4); u16(16); ascii("data"); u32(dataSize)
+        ascii("RIFF"); u32(dataSize + 36); ascii("WAVEfmt "); u32(16); u16(1); u16(1)
+        u32(4000); u32(8000); u16(2); u16(16); ascii("data"); u32(dataSize)
         try header.write(to: longURL)
         let sparse = try FileHandle(forWritingTo: longURL)
         try sparse.truncate(atOffset: UInt64(dataSize) + 44); try sparse.close()
+        var count = 0
+        var finalCount = 0
+        var lastEnd: UInt64 = 0
+        var policy = STTPolicy()
+        policy.partials = false
+        let chunker = try RegionChunker(stream: 1, policy: policy, detector: AlwaysSpeech(), model: "test",
+            decode: { _, _ in DecodedText(text: "speech", language: "en", avgLogprob: nil) }, emit: { event in
+                if case let .final(_, _, start, end, _, _, _, _) = event {
+                    precondition(start < end && end > lastEnd, "Segment timestamps restarted at a decode boundary")
+                    finalCount += 1; lastEnd = end
+                }
+            })
+        let total = try AudioFileDecoder.frames(longURL, stream: 1) { frame in
+            precondition(frame.firstSample == UInt64(count) && frame.pcm.count <= 1600, "Long audio frames are not bounded and contiguous")
+            count += frame.pcm.count
+            chunker.process(frame)
+        }
+        chunker.flush()
+        precondition(abs(total - 7200 * 16000) < 512 && finalCount > 200 && lastEnd > 7190 * 16000,
+                     "Long audio lost samples or segment offsets")
         do {
-            try AudioFileDecoder.validate(frames: 7200 * 44100, rate: 44100, channels: 2)
-            preconditionFailure("Two-hour metadata must be rejected")
-        } catch { precondition(error.localizedDescription.contains("limit")) }
+            try AudioFileDecoder.validate(frames: 10801 * 4000, rate: 4000, channels: 1)
+            preconditionFailure("Audio beyond three hours must be rejected")
+        } catch { precondition(error.localizedDescription.contains("3 hour")) }
+        print("PASS two-hour bounded frames and segment offsets; rejects beyond three hours")
         do {
-            _ = try AudioFileDecoder.read(longURL)
-            preconditionFailure("Two-hour stereo input exceeded memory limits without rejection")
-        } catch { precondition(error.localizedDescription.contains("limit"), "Expected clear length limit error") }
-        print("PASS rejects two-hour stereo audio before decoding")
-        do {
-            _ = try AudioFileDecoder.read(directory.appendingPathComponent("invalid.mp3"))
+            _ = try AudioFileDecoder.frames(directory.appendingPathComponent("invalid.mp3"), stream: 1) { _ in }
             preconditionFailure("Invalid audio was accepted")
         } catch { precondition(error.localizedDescription.contains("decode")) }
+    }
+}
+
+final class AlwaysSpeech: SpeechDetector {
+    static let windowSamples = 512
+    func speechProbabilities(_ samples: [Int16]) -> [Float] {
+        Array(repeating: 1, count: samples.count / Self.windowSamples)
     }
 }

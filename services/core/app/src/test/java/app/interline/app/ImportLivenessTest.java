@@ -64,6 +64,22 @@ class ImportLivenessTest {
             }
         }
     }
+    @Test void timeoutScalesWithAnnouncedAudioDuration() throws Exception {
+        try (var ingest = new DurableCaptureIngest(data)) {
+            var clock = new TestClock(); var capture = new Capture();
+            var service = service(ingest, clock, capture);
+            try {
+                String id = service.importAudio("long.mp3", new ByteArrayInputStream(new byte[]{1}));
+                service.importStarted(id, 2L * 60 * 60 * 16000);
+                clock.now += 31 * 60 * 1000;
+                Thread.sleep(250);
+                assertThat(capture.cancelled).isNull();
+                assertThat(ingest.store().findMeeting(id).orElseThrow().status()).isEqualTo("processing");
+                clock.now += 7 * 60 * 60 * 1000;
+                await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> assertThat(capture.cancelled).isEqualTo(id));
+            } finally { service.shutdown(); }
+        }
+    }
     @Test void timeoutCancelsWorkAndDiscardsLateSegments() throws Exception {
         try (var ingest = new DurableCaptureIngest(data)) {
             var clock = new TestClock(); var capture = new Capture();
