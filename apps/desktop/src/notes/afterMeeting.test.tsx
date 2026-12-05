@@ -2,9 +2,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Notes } from './Notes';
+import { setLanguage } from '../i18n/useI18n';
 import type { CoreClient } from '../coreClient';
 vi.mock('./journal', () => ({ openJournal: async () => ({ close() {} }), replay: async () => {}, submitEdit: async (_j: unknown, send: () => Promise<void>) => { await send(); return true; } }));
-afterEach(cleanup);
+afterEach(() => { cleanup(); setLanguage('en'); });
 it('wires templates, undo, acceptance, actions and clipboard export', async () => {
   const client = {
     blocks: vi.fn().mockResolvedValue([{ id: 'ai1', kind: 'paragraph', origin: 'ai', position: 'a', content: 'Addition', plain_text: 'Addition', client_rev: 1, ai_state: 'proposed', sources: [1] }]),
@@ -78,4 +79,13 @@ it('edits only the addition and copies a cited follow-up draft on explicit reque
   expect(writeText).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
   await waitFor(() => expect(writeText).toHaveBeenCalledWith('Report\n\nPlease review.'));
+});
+
+it.each([['en', 'Dismiss'], ['fr', 'Ignorer']] as const)('names action dismissal with context in %s', async (locale, dismiss) => {
+  setLanguage(locale);
+  const client = { blocks: async () => [], transcript: async () => [], providers: async () => [], templates: async () => [],
+    actions: async () => [{ id: 'a1', text: 'Send report', status: 'open' }, { id: 'a2', text: 'Review budget', status: 'open' }],
+    brief: async () => { throw new Error(); } };
+  render(<Notes client={client as unknown as CoreClient} meetingId="m1" coreAlive />);
+  for (const text of ['Send report', 'Review budget']) expect(await screen.findByRole('button', { name: `${dismiss}: ${text}`, exact: true })).toBeVisible();
 });

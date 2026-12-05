@@ -10,6 +10,7 @@ const core = vi.hoisted(() => ({
   invoke: vi.fn().mockResolvedValue(undefined),
   listener: undefined as ((event: CoreEvent) => void) | undefined,
   models: [] as ModelView[],
+  meetings: vi.fn().mockResolvedValue([]),
   download: vi.fn().mockResolvedValue({ started: true }),
 }));
 
@@ -20,7 +21,7 @@ vi.mock('./coreClient', async (importOriginal) => {
     ...original,
     waitForEndpoint: vi.fn().mockResolvedValue({ port: 12345, token: 'test' }),
     CoreClient: class {
-      meetings = vi.fn().mockResolvedValue([]);
+      meetings = core.meetings;
       uiPreferences = vi.fn().mockResolvedValue({ onboarding_done: true, language: "en" });
       models = vi.fn(async () => core.models);
       downloadModel = core.download;
@@ -80,6 +81,7 @@ beforeEach(() => {
   core.invoke.mockClear();
   core.listener = undefined;
   core.models = [];
+  core.meetings.mockReset().mockResolvedValue([]);
   core.download.mockClear();
   Object.defineProperty(window, '__TAURI_INTERNALS__', { configurable: true, value: {} });
 });
@@ -203,4 +205,20 @@ describe('App tray state integration', () => {
     view.unmount();
     expect(trayCalls()).toEqual([]);
   });
+});
+
+it('refreshes the recording clock on state events and ignores older meeting responses', async () => {
+  await mountApp();
+  let first!: (value: unknown[]) => void;
+  let second!: (value: unknown[]) => void;
+  core.meetings.mockImplementationOnce(() => new Promise((resolve) => { first = resolve; }))
+    .mockImplementationOnce(() => new Promise((resolve) => { second = resolve; }));
+  await emit('recording.state', { meetingId: 'm1', state: 'recording' });
+  await emit('recording.state', { meetingId: 'm1', state: 'done' });
+  const meeting = { id: 'm1', title: 'Stopped snapshot', status: 'done', startedAt: 1000, endedAt: 2000, consentAckAt: null };
+  await act(async () => second([meeting]));
+  expect(await screen.findByText('Stopped snapshot')).toBeVisible();
+  await act(async () => first([{ ...meeting, title: 'Stale recording snapshot', status: 'recording', endedAt: null }]));
+  expect(screen.queryByText('Stale recording snapshot')).toBeNull();
+  expect(screen.getByText('Stopped snapshot')).toBeVisible();
 });
