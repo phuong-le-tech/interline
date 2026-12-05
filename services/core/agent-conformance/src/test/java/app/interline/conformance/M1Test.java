@@ -61,7 +61,9 @@ class M1Test {
     }
 
     @Test void pauseStillAcknowledgesWhenDeliveryWindowIsFullAndStopWorksWhilePaused() throws Exception {
-        try (Peer p = connected()) {
+        try (Peer p = connectedWithoutModel()) {
+            // No model: this checks the pause and stop protocol. With a model, stop drains Whisper, and a CI VM without a GPU
+            // never finished that first Metal decode in time; Whisper itself is covered by the STT tests of this class.
             p.start(1);
             p.nextAudio();
             p.send("c-pause", "session.pause", null, obj().put("session_id", SESSION));
@@ -69,9 +71,7 @@ class M1Test {
             assertThat(paused.type()).isEqualTo("session.paused");
             assertThat(p.collect(300)).noneMatch(e -> e.kind == 2);
             p.send("c-stop", "session.stop", null, obj().put("session_id", SESSION));
-            // Stop waits for the transcriber to finish; here it lands < 1 s after start, while a CI runner may still be
-            // loading the Whisper model on Metal. The test is about stop working while paused, not about model load time.
-            p.until("session.stopped", 20_000);
+            p.until("session.stopped", 3000);
             p.shutdown();
         }
     }
@@ -515,21 +515,32 @@ class M1Test {
         return (short) Math.round(6000 * Math.sin(2 * Math.PI * (channel == 0 ? 440 : 660) * sample / 16000));
     }
     private ObjectNode stt() {
+        return stt(true);
+    }
+    private ObjectNode stt(boolean withModel) {
         ObjectNode stt = obj().put("partials", true).put("language", "en").put("min_silence_ms", 500).put("max_chunk_s", 30).put("overlap_ms", 500);
         stt.putArray("target_chunk_s").add(5).add(15);
         // Optional real-model inputs are caller supplied, never fake model files.
-        for (String key : List.of("model_path", "model_sha256", "vad_model_path")) {
+        for (String key : withModel ? List.of("model_path", "model_sha256", "vad_model_path") : List.<String>of()) {
             String value = System.getProperty("interline.conformance." + key);
             if (value != null) stt.put(key, value);
         }
         return stt;
     }
     private Peer connected(String... extraArgs) throws Exception {
-        Peer p = launch(extraArgs);
+        return handshake(launch(true, extraArgs));
+    }
+    private Peer connectedWithoutModel() throws Exception {
+        return handshake(launch(false));
+    }
+    private Peer handshake(Peer p) throws Exception {
         try { p.ackHello(p.next(1000)); return p; }
         catch (Throwable e) { p.close(); throw e; }
     }
     private Peer launch(String... extraArgs) throws Exception {
+        return launch(true, extraArgs);
+    }
+    private Peer launch(boolean withModel, String... extraArgs) throws Exception {
         Path wav = work.resolve("input.wav"), script = work.resolve("script.json");
         if (!Files.exists(wav)) {
             ByteBuffer data = ByteBuffer.allocate(44 + SAMPLES * 4).order(ByteOrder.LITTLE_ENDIAN);
@@ -558,10 +569,11 @@ class M1Test {
         if (!args.isArray()) throw new IllegalArgumentException("agentArgs must be a JSON string array");
         for (JsonNode arg : args) {
             if (!arg.isTextual()) throw new IllegalArgumentException("agentArgs entries must be strings");
+            if (!withModel && arg.asText().matches("--(vad-)?model=.*")) continue;
             command.add(arg.asText().replace("{wav}", wav.toString()).replace("{script}", script.toString()).replace("{work}", work.toString()));
         }
         command.addAll(List.of(extraArgs));
-        return new Peer(command, mock);
+        return new Peer(command, mock, withModel);
     }
 
     private record Audio(int stream, int flags, int reserved, long seq, long sample, long host, byte[] pcm) { }
@@ -584,8 +596,10 @@ class M1Test {
         final List<Packet> history = new ArrayList<>();
         final Object eof = new Object();
         final Path stderr;
-        Peer(List<String> command, boolean mock) throws Exception {
+        private final boolean withModel;
+        Peer(List<String> command, boolean mock, boolean withModel) throws Exception {
             this.mock = mock;
+            this.withModel = withModel;
             stderr = work.resolve("agent-stderr.log");
             spawned = System.nanoTime();
             process = new ProcessBuilder(command).redirectError(stderr.toFile()).start();
@@ -654,7 +668,7 @@ class M1Test {
             body.putArray("streams").add("mic").add("system");
             body.putObject("audio").put("sample_rate", 16000).put("format", "s16le").put("channels", 1).put("chunk_ms", 100).put("window", window);
             if (resume == null) body.putNull("resume"); else body.set("resume", resume);
-            body.set("stt", stt());
+            body.set("stt", stt(withModel));
             send("c-start", "session.start", null, body);
             Packet started = match(e -> e.type().equals("session.started") || e.type().equals("error"), 3000);
             assertThat(started.type()).isEqualTo("session.started");
