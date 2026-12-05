@@ -139,7 +139,7 @@ export async function waitForEndpoint(signal: AbortSignal): Promise<Endpoint | u
 export type AudioRetention = 'after_transcription' | '7d' | '30d' | 'forever';
 export type TrashedMeeting = { id: string; title: string; deletedAt: number; deletionStarted: boolean };
 export type PrivacyItem = { id: string; what: string; when: string; destinationHost: string | null; state: string };
-export type UiPreferences = { onboarding_done: boolean; language: '' | 'en' | 'fr' };
+export type UiPreferences = { onboarding_done: boolean; language: '' | 'en' | 'fr'; stt_language: string; auto_enhance: boolean };
 export type SystemSettings = {
   version: string; ram_bytes: number | null; free_bytes: number; audio_bytes: number; model_bytes: number;
   capabilities?: { capture?: { streams?: string[] }; calendar?: boolean };
@@ -188,8 +188,8 @@ export class CoreClient {
     }
   }
 
-  startRecording(meetingId?: string): Promise<{ meetingId: string }> {
-    return this.json('/recording/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ meetingId }) });
+  startRecording(meetingId?: string, language?: string): Promise<{ meetingId: string }> {
+    return this.json('/recording/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ meetingId, language }) });
   }
 
   consentSettings(): Promise<{ reminder_enabled: boolean }> {
@@ -293,8 +293,8 @@ export class CoreClient {
     return this.json(`/meetings/${encodeURIComponent(meetingId)}/ai-runs`);
   }
 
-  createMeeting(title: string): Promise<{ id: string }> {
-    return this.json('/meetings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title }) });
+  createMeeting(title: string, participants?: { name: string }[]): Promise<{ id: string }> {
+    return this.json('/meetings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, participants }) });
   }
 
   writeBrief(meetingId: string): Promise<AiBrief> {

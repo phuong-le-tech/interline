@@ -57,8 +57,9 @@ describe('Today', () => {
     await waitFor(() => expect(open).toHaveBeenCalledWith('m1'));
 
     fireEvent.change(screen.getByLabelText('Meeting title'), { target: { value: 'Sync' } });
+    fireEvent.change(screen.getByLabelText('Participants (one name per line)'), { target: { value: 'Alice\n Bob \n' } });
     fireEvent.click(screen.getByRole('button', { name: 'New meeting' }));
     await waitFor(() => expect(open).toHaveBeenCalledWith('m2'));
-    expect(core.createMeeting).toHaveBeenCalledWith('Sync');
+    expect(core.createMeeting).toHaveBeenCalledWith('Sync', [{ name: 'Alice' }, { name: 'Bob' }]);
   });
 });

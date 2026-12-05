@@ -407,6 +407,10 @@ public class RecordingService implements CaptureListener {
         events.publish("recording.state", Map.of("meetingId", active.id, "state", status.dbValue()));
     }
 
+    private java.util.function.Consumer<String> onCompleted = id -> {};
+
+    void onCompleted(java.util.function.Consumer<String> callback) { this.onCompleted = callback; }
+
     private void finish(MeetingStatus terminal, String endReason) { finish(terminal, endReason, false); }
 
     private void finish(MeetingStatus terminal, String endReason, boolean transcribed) {
@@ -417,6 +421,7 @@ public class RecordingService implements CaptureListener {
         events.publish("recording.state", Map.of("meetingId", meeting.id, "state", terminal.dbValue()));
         active = null;
         meeting.finished.countDown();
+        if (terminal == MeetingStatus.DONE && transcribed) onCompleted.accept(meeting.id);
     }
 
     private void tick() {

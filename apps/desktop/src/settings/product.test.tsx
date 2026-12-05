@@ -15,7 +15,7 @@ function props(): SettingsProps {
   vi.spyOn(client, 'systemSettings').mockResolvedValue(system);
   vi.spyOn(client, 'icsSource').mockResolvedValue({ configured: false });
   vi.spyOn(client, 'providers').mockResolvedValue([]);
-  vi.spyOn(client, 'saveUiPreferences').mockResolvedValue({ onboarding_done: true, language: 'en' });
+  vi.spyOn(client, 'saveUiPreferences').mockResolvedValue({ onboarding_done: true, language: 'en', stt_language: 'auto', auto_enhance: false });
   return { client, models: [], onDownload: vi.fn(), levels: { mic: 0, system: 0 }, active: false, onTestDisposed: vi.fn(), onError: vi.fn(), onChanged: vi.fn() };
 }
 

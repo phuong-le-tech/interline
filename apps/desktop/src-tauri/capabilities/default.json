@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "The main window may call the app's own commands and nothing else.",
   "windows": ["main"],
-  "permissions": []
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
 }
