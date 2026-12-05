@@ -1,4 +1,19 @@
 export const en = {
+  "default_stt": "Use default transcription language",
+  "privacy_auto_enhance_what": "Notes, transcript excerpts and API authentication sent to your selected AI provider",
+  "privacy_auto_enhance_when": "After recording finishes, only when you explicitly enable automatic enhancement in Settings",
+  "privacy_opt_in": "opt-in",
+
+  "stt_language": "Transcription language",
+  "stt_auto": "Detect automatically",
+  "auto_enhance": "Automatically enhance completed recordings",
+  "auto_enhance_privacy": "Off by default. Enabling this sends notes and transcript excerpts to your configured AI provider after each completed recording.",
+  "participants_entry": "Participants (one name per line)",
+  "ai_usage": "AI usage",
+  "token_count": "tokens",
+  "estimated_cost": "estimated cost (USD)",
+  "unknown_cost": "unknown",
+
   "starting_app": "Starting Interline...",
   "record": "Record",
   "stop": "Stop",

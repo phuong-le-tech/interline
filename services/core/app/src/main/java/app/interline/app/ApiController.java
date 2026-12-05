@@ -28,9 +28,11 @@ class ApiController {
     private final EventBus events;
     private final ModelService models;
     private final InterlineProperties properties;
+    private final app.interline.persistence.SettingsStore settings;
 
     ApiController(RecordingService recording, DurableCaptureIngest ingest, EventBus events, ModelService models,
-                  InterlineProperties properties) {
+                  InterlineProperties properties, app.interline.persistence.SettingsStore settings) {
+        this.settings = settings;
         this.models = models;
         this.recording = recording;
         this.ingest = ingest;
@@ -50,7 +52,7 @@ class ApiController {
     @PostMapping("/recording/start")
     StartedRecording start(@RequestBody(required = false) StartRequest request) {
         String requested = request != null ? request.language() : null;
-        String effective = requested != null ? requested : properties.stt().language();
+        String effective = requested != null ? requested : settings.uiPreference("stt.language", properties.stt().language());
         return new StartedRecording(call(() -> recording.start(effective, request == null ? null : request.meetingId())));
     }
 

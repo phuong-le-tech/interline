@@ -50,6 +50,7 @@ export function App() {
   useEffect(() => { feedEntered = true; }, []);
   const translation = useRef(t);
   translation.current = t;
+  const [sttLanguage, setSttLanguage] = useState<string>();
   const [preferences, setPreferences] = useState<UiPreferences>();
   const [client, setClient] = useState<CoreClient>();
   const [slowStart, setSlowStart] = useState(false);
@@ -263,7 +264,8 @@ export function App() {
     setTranscript(EMPTY_TRANSCRIPT);
     setState('starting');
     try {
-      await client.startRecording(meetingId);
+      const defaults = await client.uiPreferences();
+      await client.startRecording(meetingId, sttLanguage ?? defaults.stt_language);
       await refreshMeetings(client);
     } catch (e) {
       setState('failed');
@@ -321,6 +323,7 @@ export function App() {
   }, [client, models]);
 
   const openMeetingNotes = (id: string, segmentId?: number) => {
+    setSttLanguage(undefined);
     setSelectedMeetingId(id);
     setHighlightedSegmentId(segmentId);
     setView('notes');
@@ -333,7 +336,9 @@ export function App() {
 
   // The feed header owns the primary Record; on every other view it sits in the top bar. Never both (one control, one name).
   const recordButton = (
-    <button type="button" className="btn-primary" onClick={record} disabled={!client || busy}>{t('record')}</button>
+    <><label>{t('stt_language')}<select value={sttLanguage ?? ''} disabled={busy} onChange={(event) => setSttLanguage(event.target.value || undefined)}>
+      <option value="">{t('default_stt')}</option><option value="auto">{t('stt_auto')}</option><option value="fr">{t('french')}</option><option value="en">{t('english')}</option>
+    </select></label><button type="button" className="btn-primary" onClick={record} disabled={!client || busy}>{t('record')}</button></>
   );
   const now = new Date();
   const openTrash = () => { setSettingsSection('storage'); setView('settings'); };

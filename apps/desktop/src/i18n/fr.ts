@@ -1,6 +1,21 @@
 import type { en } from './en';
 
 export const fr = {
+  "default_stt": "Utiliser la langue de transcription par défaut",
+  "privacy_auto_enhance_what": "Notes, extraits de transcription et authentification API envoyés au fournisseur IA sélectionné",
+  "privacy_auto_enhance_when": "Après la fin de l’enregistrement, uniquement après activation explicite de l’enrichissement automatique dans les paramètres",
+  "privacy_opt_in": "activation explicite",
+
+  "stt_language": "Langue de transcription",
+  "stt_auto": "Détecter automatiquement",
+  "auto_enhance": "Enrichir automatiquement les enregistrements terminés",
+  "auto_enhance_privacy": "Désactivé par défaut. Cette option envoie les notes et des extraits de transcription au fournisseur IA configuré après chaque enregistrement terminé.",
+  "participants_entry": "Participants (un nom par ligne)",
+  "ai_usage": "Utilisation IA",
+  "token_count": "jetons",
+  "estimated_cost": "coût estimé (USD)",
+  "unknown_cost": "inconnu",
+
   "starting_app": "Démarrage d’Interline...",
   "record": "Enregistrer",
   "stop": "Arrêter",

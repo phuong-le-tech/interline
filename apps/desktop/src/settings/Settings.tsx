@@ -1,3 +1,4 @@
+import { RecordingPreferences, AiUsage } from './RecordingPreferences';
 import { useEffect, useId, useRef, useState } from 'react';
 import { inTauri, type CoreClient, type ModelView, SystemSettings } from '../coreClient';
 import { setLanguage, translate, useI18n, type Language } from '../i18n/useI18n';
@@ -51,8 +52,8 @@ export function Settings(props: SettingsProps & { initialSection?: Section }) {
         <section aria-label={t('shortcuts')}><h4>{t('shortcuts')}</h4><ShortcutList /></section>
       </>}
       {section === 'audio' && <><Permissions client={client} system={system} onUpdate={setSystem} /><AudioTest {...props} /></>}
-      {section === 'transcription' && <Models models={props.models} onDownload={props.onDownload} system={system} />}
-      {section === 'ai' && <Providers client={client} />}
+      {section === 'transcription' && <><RecordingPreferences client={client} section="transcription" /><Models models={props.models} onDownload={props.onDownload} system={system} /></>}
+      {section === 'ai' && <><RecordingPreferences client={client} section="ai" /><Providers client={client} /><AiUsage client={client} /></>}
       {section === 'calendar' && <CalendarSettings client={client} system={system} onUpdate={setSystem} />}
       {section === 'privacy' && <PrivacyData client={client} />}
       {section === 'storage' && <Storage client={client} system={system} onChanged={props.onChanged} />}

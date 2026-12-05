@@ -163,3 +163,9 @@ Shortcuts are shown for macOS; Ctrl replaces Cmd on Windows and Linux.
 **Consent**: recording a conversation may require the agreement of all participants (GDPR in Europe, several US states with "all-party consent"). The app reminds you and provides a template sentence; obtaining consent is your responsibility. No biometric voice profile is created in v1.
 
 **Verifiable**: the Settings > Privacy screen lists every active network destination. The code is public (MIT).
+
+### Recording preferences
+
+Settings > Transcription stores the default STT language. The Record control offers a per-meeting override; starts without an override use the saved default, falling back to `interline.stt.language`. Automatic enhancement is off by default. Enabling it in Settings > AI explicitly authorizes sending notes and transcript excerpts to the configured default provider after confirmed transcription completion. Failed or incomplete capture shutdown does not trigger it. Settings > AI lists token counts and estimated USD cost for each available meeting run; missing estimates remain unknown.
+
+Manual meeting creation accepts participant names, one per line. Per-participant consent reminder opt-out is deferred: names alone do not safely identify recurring participants, and the current consent model only acknowledges whole meetings. The existing meeting reminder remains in force.

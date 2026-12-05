@@ -18,6 +18,7 @@ export function Today({ client, onOpenMeeting, onOpenTrash, children }: { client
   const [host, setHost] = useState<string>();
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [url, setUrl] = useState('');
+  const [participants, setParticipants] = useState('');
   const [title, setTitle] = useState('');
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
@@ -83,8 +84,9 @@ export function Today({ client, onOpenMeeting, onOpenTrash, children }: { client
       {host && events.length === 0 && <p className="feed-quiet">{t('no_events')}</p>}
       {children}
       <div className="feed-footer">
-        <form className="inline-form" onSubmit={(e) => { e.preventDefault(); const t = title.trim(); setTitle(''); void open(() => client.createMeeting(t)); }}>
+        <form className="inline-form" onSubmit={(e) => { e.preventDefault(); const t = title.trim(); setTitle(''); void open(async () => { const meeting = await client.createMeeting(t, participants.split('\n').map((name) => name.trim()).filter(Boolean).map((name) => ({ name }))); setParticipants(''); return meeting; }); }}>
           <input aria-label={t('meeting_title')} placeholder={t('meeting_title')} value={title} onChange={(e) => setTitle(e.target.value)} />
+          <textarea aria-label={t('participants_entry')} placeholder={t('participants_entry')} value={participants} onChange={(e) => setParticipants(e.target.value)} />
           <button type="submit" disabled={busy || !title.trim()}>{t('new_meeting')}</button>
         </form>
         {host ? (

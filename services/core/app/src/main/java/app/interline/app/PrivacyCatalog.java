@@ -31,6 +31,8 @@ final class PrivacyCatalog {
             items.add(new Item("llm", "Selected notes, transcript excerpts, instructions and API authentication", ACTION, null, "off"));
             items.add(new Item("provider_test", "Model-list request and API authentication", ACTION, null, "off"));
         }
+        items.add(new Item("auto_enhance", "Notes, transcript excerpts and API authentication sent to your selected AI provider",
+                "After recording finishes, only when you explicitly enable automatic enhancement in Settings", null, "opt-in"));
         // Only EventKit is polled. ICS fetches occur exclusively on the explicit Sync request.
         var calendarHost = calendar.host();
         items.add(new Item("ics", "Calendar subscription request (including its private address)", ACTION,
