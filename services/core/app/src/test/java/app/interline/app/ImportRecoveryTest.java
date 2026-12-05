@@ -19,7 +19,10 @@ class ImportRecoveryTest {
             }
             var lifecycle = new LifecycleStore(ingest.database(), data);
             assertThat(lifecycle.trash("trash", 0)).isFalse();
+            Path uncommitted = data.resolve("audio/uncommitted/source.mp3");
+            Files.createDirectories(uncommitted.getParent()); Files.writeString(uncommitted, "partial upload");
             new OrphanRecovery(ingest, data).run();
+            assertThat(Files.exists(uncommitted.getParent())).isFalse();
             assertThat(ingest.store().findMeeting("trash").orElseThrow().status()).isEqualTo("failed");
             assertThat(lifecycle.trash("trash", 0)).isTrue();
             assertThat(lifecycle.hardDelete("trash")).isTrue();

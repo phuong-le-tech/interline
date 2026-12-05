@@ -59,7 +59,9 @@ class ImportLivenessTest {
                 var recording = CompletableFuture.supplyAsync(service::start);
                 assertThat(recording.get(2, TimeUnit.SECONDS)).isNotBlank();
             } finally { release.countDown(); upload.get(5, TimeUnit.SECONDS); service.shutdown(); }
-            assertThat(java.nio.file.Files.walk(data.resolve("audio")).filter(p -> p.getFileName().toString().startsWith("source.")).count()).isZero();
+            try (var files = java.nio.file.Files.walk(data.resolve("audio"))) {
+                assertThat(files.filter(p -> p.getFileName().toString().startsWith("source.")).count()).isZero();
+            }
         }
     }
     @Test void timeoutCancelsWorkAndDiscardsLateSegments() throws Exception {

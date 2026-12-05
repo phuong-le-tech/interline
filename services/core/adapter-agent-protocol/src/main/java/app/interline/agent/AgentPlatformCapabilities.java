@@ -290,6 +290,16 @@ public final class AgentPlatformCapabilities implements PlatformCapabilities, Au
         else listener.finalSegment(segment);
     }
 
+    @Override public void cancelImport(String jobId) {
+        pendingImports.remove(jobId);
+        Link current = link;
+        // Protocol v1 has no per-job cancellation; the supervisor restarts the killed worker.
+        if (current != null) {
+            current.ready = false;
+            ProcessTree.destroy(current.process);
+        }
+    }
+
     @Override public void transcribeFile(String jobId, String path, StreamKind stream, String language) {
         Link current = link;
         if (current == null || !current.ready) {

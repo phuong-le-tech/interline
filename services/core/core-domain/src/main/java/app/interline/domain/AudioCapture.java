@@ -12,6 +12,9 @@ public interface AudioCapture {
     /** Ask the agent to transcribe an audio file offline; results arrive through the capture listener. */
     void transcribeFile(String jobId, String path, StreamKind stream, String language);
 
+    /** Cancel offline work. Implementations may restart the worker when individual cancellation is unavailable. */
+    default void cancelImport(String jobId) { terminate(); }
+
     /** Stop supervising and terminate the agent for good (no restart). */
     void terminate();
 }

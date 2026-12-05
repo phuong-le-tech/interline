@@ -37,18 +37,37 @@ public final class OrphanRecovery {
 
     private final DurableCaptureIngest ingest;
     private final CaptureStore store;
+    private final Path audioRoot;
     private final Path spoolRoot;
     private final Path recoveryRoot;
 
     public OrphanRecovery(DurableCaptureIngest ingest, Path dataDirectory) {
         this.ingest = ingest;
         this.store = ingest.store();
+        this.audioRoot = dataDirectory.resolve("audio");
         this.spoolRoot = dataDirectory.resolve("spool");
         this.recoveryRoot = dataDirectory.resolve("recovery");
     }
 
     /** Repairs every orphaned meeting; safe to call again, a repaired meeting is no longer an orphan. */
     public void run() {
+        for (String id : store.meetingsWithStatus(MeetingStatus.PROCESSING)) {
+            store.endRun(id, CORE_CRASH, System.currentTimeMillis());
+            store.addGapMarker(id, 0, "Processing interrupted by a core crash; import the audio again");
+            store.setStatus(id, MeetingStatus.FAILED, System.currentTimeMillis());
+        }
+        // Uploads can outlive a crash before their meeting is committed.
+        if (Files.isDirectory(audioRoot) && !Files.isSymbolicLink(audioRoot)) {
+            try (var directories = Files.list(audioRoot)) {
+                for (Path directory : directories.filter(p -> Files.isDirectory(p) && !Files.isSymbolicLink(p)).toList()) {
+                    String id = directory.getFileName().toString();
+                    if (!id.matches("[A-Za-z0-9_-]+") || store.findMeeting(id).isPresent()) continue;
+                    if (Files.exists(directory.resolve("source.wav")) || Files.exists(directory.resolve("source.mp3"))
+                            || Files.exists(directory.resolve("source.m4a")))
+                        new app.interline.persistence.AudioStore(audioRoot).deleteMeeting(id);
+                }
+            } catch (IOException e) { throw new UncheckedIOException("Cannot clean interrupted audio uploads", e); }
+        }
         for (String meetingId : store.meetingsWithStatus(MeetingStatus.RECORDING, MeetingStatus.DEGRADED)) {
             try {
                 recover(meetingId);

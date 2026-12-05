@@ -174,15 +174,11 @@ public class RecordingService implements CaptureListener {
     }
 
     /** Uploaded bytes never supply a filesystem path to the agent. */
-    public synchronized String importAudio(String filename, java.io.InputStream input) throws java.io.IOException {
+    public String importAudio(String filename, java.io.InputStream input) throws java.io.IOException {
         if (filename == null || filename.contains("/") || filename.contains("\\")
                 || !filename.toLowerCase(java.util.Locale.ROOT).matches(".+[.](m4a|mp3|wav)") || filename.contains(".."))
             throw new RecordingException(400, "Choose an m4a, mp3 or wav file with a safe filename");
-        if (capture == null || !agentConnected || unavailableCode != null)
-            throw new RecordingException(503, "Transcription agent is unavailable");
-        if (active != null || importedMeeting != null) throw new RecordingException(409, "A recording or import is already running");
-        if (needsSpeechModel() && models.speechModel().isEmpty())
-            throw new RecordingException(409, MODEL_MISSING, "Download a speech model first");
+        synchronized (this) { requireImportAvailable(); }
         String id = UuidV7.next(clock.millis());
         Path directory = properties.dataDir().resolve("audio").resolve(id);
         Path root = properties.dataDir().toRealPath();
@@ -206,15 +202,31 @@ public class RecordingService implements CaptureListener {
             java.nio.file.Files.deleteIfExists(directory);
             throw e;
         }
-        ingest.openMeeting(id);
-        store.setLanguage(id, "auto".equals(properties.stt().language()) ? null : properties.stt().language());
-        store.setStatus(id, MeetingStatus.PROCESSING, clock.millis());
-        importedMeeting = id;
-        importStartedAt = clock.millis();
-        events.publish("recording.state", Map.of("meetingId", id, "state", "processing"));
-        try { capture.transcribeFile(id, file.toString(), StreamKind.SYSTEM, properties.stt().language()); }
-        catch (RuntimeException e) { importFailed(id, "import_failed", "Cannot start audio transcription"); }
-        return id;
+        try {
+            synchronized (this) {
+                requireImportAvailable();
+                ingest.openMeeting(id);
+                store.setLanguage(id, "auto".equals(properties.stt().language()) ? null : properties.stt().language());
+                store.setStatus(id, MeetingStatus.PROCESSING, clock.millis());
+                importedMeeting = id;
+                importStartedAt = clock.millis();
+                events.publish("recording.state", Map.of("meetingId", id, "state", "processing"));
+                try { capture.transcribeFile(id, file.toString(), StreamKind.SYSTEM, properties.stt().language()); }
+                catch (RuntimeException e) { importFailed(id, "import_failed", "Cannot start audio transcription"); }
+                return id;
+            }
+        } catch (RuntimeException e) {
+            new app.interline.persistence.AudioStore(properties.dataDir().resolve("audio")).deleteMeeting(id);
+            throw e;
+        }
+    }
+
+    private void requireImportAvailable() {
+        if (capture == null || !agentConnected || unavailableCode != null)
+            throw new RecordingException(503, "Transcription agent is unavailable");
+        if (active != null || importedMeeting != null) throw new RecordingException(409, "A recording or import is already running");
+        if (needsSpeechModel() && models.speechModel().isEmpty())
+            throw new RecordingException(409, MODEL_MISSING, "Download a speech model first");
     }
 
     private void finishImport(String id, MeetingStatus status, String message) {
@@ -489,8 +501,12 @@ public class RecordingService implements CaptureListener {
     private void tick() {
         try {
             synchronized (this) {
-                if (importedMeeting != null && clock.millis() - importStartedAt > 30 * 60 * 1000L)
-                    importFailed(importedMeeting, "timeout", "Audio transcription timed out");
+                if (importedMeeting != null && clock.millis() - importStartedAt > 30 * 60 * 1000L) {
+                    String timedOut = importedMeeting;
+                    importFailed(timedOut, "timeout", "Audio transcription timed out; import the audio again");
+                    agentConnected = false;
+                    capture.cancelImport(timedOut);
+                }
                 if (active == null) return;
                 flushAcks();
                 if (active.status == MeetingStatus.PROCESSING
