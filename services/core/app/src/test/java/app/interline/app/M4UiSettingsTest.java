@@ -10,6 +10,25 @@ import static org.assertj.core.api.Assertions.assertThat;
 class M4UiSettingsTest {
     @TempDir Path data;
 
+    @Test void recordingPreferencesAreOptInValidatedAndPersistent() throws Exception {
+        try (var context = boot(data)) {
+            int port = port(context);
+            var defaults = call(port, "GET", "/settings/ui", null).json();
+            assertThat(defaults.path("auto_enhance").isBoolean()).isTrue();
+            assertThat(defaults.path("auto_enhance").asBoolean()).isFalse();
+            assertThat(defaults.path("stt_language").asText()).isEqualTo("auto");
+            assertThat(call(port, "PUT", "/settings/ui", Map.of("auto_enhance", "true")).status()).isEqualTo(400);
+            assertThat(call(port, "PUT", "/settings/ui", Map.of("stt_language", "invalid!")).status()).isEqualTo(400);
+            assertThat(call(port, "PUT", "/settings/ui", Map.of("auto_enhance", true, "stt_language", "fr")).status()).isEqualTo(200);
+            assertThat(call(port, "GET", "/privacy", null).json().toString()).contains("auto_enhance");
+        }
+        try (var context = boot(data)) {
+            var saved = call(port(context), "GET", "/settings/ui", null).json();
+            assertThat(saved.path("auto_enhance").asBoolean()).isTrue();
+            assertThat(saved.path("stt_language").asText()).isEqualTo("fr");
+        }
+    }
+
     @Test void preferencesAreValidatedIdempotentAndSurviveRestart() throws Exception {
         java.nio.file.Files.createDirectories(data.resolve("audio/storage-test"));
         java.nio.file.Files.write(data.resolve("audio/storage-test/chunk.pcm"), new byte[3]);
